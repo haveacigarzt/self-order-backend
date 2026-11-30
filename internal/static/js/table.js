@@ -169,7 +169,7 @@ hapusButton.addEventListener("click", async () => {
 const addMenu = document.getElementById("add-menu");
 
 function openAddMenu(produk) {
-  console.log("open addmenu");
+  console.log(selectedProduk);
   const url = new URL(window.location.href);
 
   url.searchParams.set("id", produk.id);
@@ -298,7 +298,6 @@ document.querySelectorAll(".edit-button").forEach((button) => {
       console.log("Start");
       sleep(300).then(() => {
         openAddMenu(produk);
-        console.log(produk);
         console.log("Executed after 1.5 seconds");
       });
     } catch (error) {

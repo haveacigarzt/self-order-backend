@@ -333,11 +333,27 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 			app.serverErrorResponse(w, r, err)
 			return
 		}
-		for _, item := range *pesananProduk {
+		for i := range *pesananProduk {
+			item := &(*pesananProduk)[i]
 			total = total.Add(item.Subtotal)
 			totalQty += item.Produk.Qty
 			produkQty[item.Produk.ID] = item.Produk.Qty
 			produkCatatan[item.Produk.ID] = item.Produk.Catatan
+			for _, produk := range produkList {
+				if item.Produk.ID == produk.ID {
+					item.Produk.Gambar = produk.Gambar
+					break
+				}
+			}
+			for i := range item.ProdukTerkait {
+				produkTerkait := &item.ProdukTerkait[i]
+				for _, produk := range produkList {
+					if produkTerkait.ID == produk.ID {
+						produkTerkait.Gambar = produk.Gambar
+						break
+					}
+				}
+			}
 		}
 	} else {
 		pesananProduk = &[]data.PesananProduk{}
@@ -376,7 +392,7 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 		"TotalQty":      totalQty,
 	}
 
-	result, err := json.MarshalIndent(groups, "", "  ")
+	result, err := json.MarshalIndent(pesananProduk, "", "  ")
 	if err != nil {
 		log.Println(err)
 		return

@@ -1,5 +1,5 @@
 {{ define "modal-pembayaran"}}
-<div
+<form
     id="pembayaran"
     class="add-menu mx-auto max-w-125 min-w-0">
     <div
@@ -19,60 +19,42 @@
           <h2 class="text-lg font-semibold">Pembayaran</h2>
         </div>
         <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
-        <div class="px-4">
-          <div class="font-bold mb-2">
-            Related menu
+        <div class="mx-4 flex justify-between border-primary bg-secondary rounded-lg text-sm px-2 py-1">
+          <div>Tipe Pemesanan</div>
+          <div class="font-bold">Diantar ke Meja {{ .NomorMeja }}</div>
+        </div>
+        <div class="px-4 flex flex-col gap-2">
+          <div class="font-bold mt-2">
+            Informasi pemesan
           </div>
-          <div class="flex flex-nowrap gap-2 overflow-x-auto pb-2">
-            {{ range.PesananProduk }}
-              {{ range.ProdukTerkait }}
-                <div class="rounded-lg p-1.5 shadow flex gap-2 max-w-56 shrink-0 edit-button" data-produk="{{ . | toJSON}}">
-                  <div class="flex-4">
-                    <img src="https://placehold.co/600x400" alt="" class="aspect-square object-cover rounded-lg">
-                  </div>
-                  <div class="flex-9 flex flex-col justify-between min-w-0">
-                    <p class="truncate">{{.Nama}}</p>
-                    <div class="flex justify-between">
-                      <p data-harga={{ .Harga }}></p>
-                      <button class="border border-primary rounded-full size-5 flex items-center justify-center shadow">
-                          <i class="fa-solid fa-plus text-xs text-primary"></i>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              {{ end }}
-            {{ end }}
+          <div>
+            <label for="nama_pemesan" class="text-sm">Nama lengkap<span class="text-red-500">*</span></label>
+            <div class="flex gap-2 items-center w-full border border-primary rounded">
+              <i class="fa-solid fa-user ms-2"></i>
+              <input name="nama" id="nama_pemesan" class="w-full p-2 text-sm placeholder:italic" placeholder="Nama lengkap" maxlength="255" required>
+            </div>
+          </div>
+          <div>
+            <label for="email_pemesan" class="text-sm">Kirim struk ke email</label>
+            <div class="flex gap-2 items-center w-full border border-primary rounded">
+              <i class="fa-solid fa-envelope ms-2"></i>
+              <input name="email" id="email_pemesan" class="w-full p-2 text-sm placeholder:italic" placeholder="Alamat email" maxlength="255">
+            </div>
           </div>
         </div>
-        <div class="px-4">
-          <div class="flex justify-between mb-3 mt-2">
-            <div class="font-bold">Ordered items ({{ len .PesananProduk }})</div>
-            <button id="add_item_cart" class="px-2 py-0.5 rounded text-sm shadow bg-primary">+ Add item</button>
+        <div class="px-4 flex flex-col gap-2">
+          <div class="font-bold mt-2">
+            Metode pembayaran
           </div>
-          <div class="border border-b-0 border-gray-300 rounded">
-            {{ range.PesananProduk }}
-              <div class="p-3 border-b border-gray-300">
-                <div class="flex justify-between gap-3">
-                  <div class="truncate">{{ .Produk.Nama }}</div>
-                  <button class="px-2 py-0.5 rounded border border-primary text-sm edit-button" data-produk="{{ .Produk | toJSON}}">Edit</button>
-                </div>
-                <div class="text-sm font-light">
-                  &times; {{ .Produk.Qty }}
-                </div>
-                <div class="text-sm italic font-light">
-                  <i class="fa-regular fa-note-sticky"></i>
-                  {{ if .Produk.Catatan }}
-                      {{ .Produk.Catatan }}
-                  {{ else }}
-                      No notes yet
-                  {{ end }}
-                </div>
-              </div>
-            {{ end }}
+          <div class="">
+            <div class="flex items-center py-2 px-3 rounded border-primary">
+              <i class="fa-solid fa-qrcode"></i>
+              <label for="qris" class="flex-1 cursor-pointer ms-2">QRIS</label>
+              <input type="radio" name="metode" value="qris" id="qris" required>
+            </div>
           </div>
         </div>
       </div>
-
       <div class="fixed bottom-0 inset-x-0 z-50">
         <div class="flex justify-between gap-3 p-4 bg-gray-100 border-y border-gray-300">
             <div>
@@ -80,11 +62,11 @@
               <div class="text-2xl">{{.Total}}</div>
             </div>
             <div class="my-auto">
-              <button id="" class="bg-primary rounded p-3 shadow" data-meja={{.NomorMeja}}>Bayar</button>
+              <button id="" type="submit" class="bg-primary rounded p-3 shadow" data-meja={{.NomorMeja}}>Bayar</button>
             </div>
         </div>
         <div class="bg-linear-to-t from-white to-gray-200 h-3"></div>
       </div>
     </div>
-</div>
+</form>
 {{end}}

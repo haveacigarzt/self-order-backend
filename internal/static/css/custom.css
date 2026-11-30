@@ -1,12 +1,17 @@
-/* @import "tailwindcss"; */
+@import "tailwindcss";
 
 :root {
   --color-primary: rgb(35, 187, 48);
+  --color-secondary: rgba(35, 187, 48, 0.1);
 }
 
 .bg-primary {
   background-color: var(--color-primary);
   color: white;
+}
+
+.bg-secondary {
+  background-color: var(--color-secondary);
 }
 
 .border-primary {
