@@ -1,2 +1,5 @@
 ./bin/api -port=4040 -db-dsn=$SELF_ORDER_DB_DSN -cors-trusted-origins="*"
 
+//
+pindahkan cart dan pembayaran ke url get sendiri
+

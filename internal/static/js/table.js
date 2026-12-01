@@ -71,19 +71,6 @@ window.addEventListener("resize", checkScroll);
 
 checkScroll();
 
-// Modal detail produk
-const produkCards = document.querySelectorAll("[data-produk]");
-produkCards.forEach((card) => {
-  card.addEventListener("click", () => {
-    const encoded = card.dataset.produk;
-
-    const json = atob(encoded);
-    const produk = JSON.parse(json);
-
-    // console.log(produk);
-  });
-});
-
 const modal = document.getElementById("modal_produk");
 const form = document.getElementById("add_menu_form");
 
@@ -94,7 +81,6 @@ const produkDeskripsi = document.getElementById("modal_produk_deskripsi");
 const produkHarga = document.getElementById("modal_produk_harga");
 const quantityElement = document.getElementById("modal_produk_quantity");
 const produkThumbnail = document.getElementById("modal_produk_image");
-const produkIdInput = document.getElementById("produk_id_input");
 const quantityInput = document.getElementById("quantity_input");
 const notesInput = document.getElementById("notes_input");
 const hapusButton = document.getElementById("hapus_button");
@@ -116,8 +102,32 @@ const formatRupiah = (harga) => {
 
 let quantity = 0;
 
-form.addEventListener("submit", () => {
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
   simpanButton.disabled = true;
+  try {
+    const response = await fetch(`/meja/${noMeja}`, {
+      method: "POST",
+      body: JSON.stringify({
+        produk_id: selectedProduk.id,
+        catatan: notesInput.value,
+        quantity: Number(quantityInput.value),
+      }),
+      headers: {
+        "X-CSRF-Token": csrfToken,
+      },
+    });
+    if (!response.ok) {
+      console.log(response);
+      throw new Error("Gagal menambahkan pesanan");
+    }
+    window.location.href = response.url;
+  } catch (error) {
+    console.error(error);
+    alert("Gagal menambahkan pesanan. Silakan coba kembali.");
+  } finally {
+    simpanButton.disabled = false;
+  }
 });
 
 // Increment
@@ -146,14 +156,20 @@ notesInput.addEventListener("input", (e) => {
   simpanButton.disabled = e.target.value === selectedProduk.catatan;
 });
 
+const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+const noMeja = document.querySelector('meta[name="nomor-meja"]').content;
+
 hapusButton.addEventListener("click", async () => {
   hapusButton.disabled = true;
-  const noMeja = hapusButton.dataset.meja;
   try {
     const response = await fetch(`/meja/${noMeja}/${selectedProduk.id}`, {
       method: "DELETE",
+      headers: {
+        "X-CSRF-Token": csrfToken,
+      },
     });
     if (!response.ok) {
+      console.log(response);
       throw new Error("Gagal menghapus pesanan");
     }
     window.location.href = response.url;
@@ -187,7 +203,6 @@ function openAddMenu(produk) {
   produkNama.textContent = selectedProduk.nama;
   produkDeskripsi.textContent = selectedProduk.deskripsi;
   produkHarga.textContent = formatRupiah(selectedProduk.harga);
-  produkIdInput.value = selectedProduk.id;
   if (selectedProduk.gambar[0].filepath) {
     produkThumbnail.src = `/static/uploads/${selectedProduk.gambar[0].filepath}`;
     produkThumbnail.alt = "product image";
@@ -219,31 +234,15 @@ function closeAddMenu() {
   );
 }
 
-function closeCart() {
-  console.log("closing cart");
-
-  document.getElementById("cart").classList.remove("active");
-  document.body.classList.remove("overflow-hidden");
-
-  history.replaceState(
-    {},
-    "",
-    window.location.pathname + window.location.search,
-  );
-}
-
 document.getElementById("close_page").addEventListener("click", closeAddMenu);
 
 window.addEventListener("popstate", () => {
   const url = new URL(window.location.href);
 
   const isOpenAddMenu = url.hash === "#add-menu";
-  const isOpenCart = url.hash === "#cart";
   const isOpenCarousel = url.hash === "#carousel";
 
   document.getElementById("add-menu").classList.toggle("active", isOpenAddMenu);
-
-  document.getElementById("cart").classList.toggle("active", isOpenCart);
 
   document
     .getElementById("modal_image_carousel")
@@ -251,7 +250,7 @@ window.addEventListener("popstate", () => {
 
   document.body.classList.toggle(
     "overflow-hidden",
-    isOpenAddMenu || isOpenCart || isOpenCarousel,
+    isOpenAddMenu || isOpenCarousel,
   );
 });
 
@@ -262,44 +261,6 @@ document.querySelectorAll(".produk-card").forEach((card) => {
       const produk = JSON.parse(atob(encoded));
 
       openAddMenu(produk);
-    } catch (error) {
-      console.error("Gagal membaca data produk:", error);
-    }
-  });
-});
-
-//
-const cart = document.getElementById("cart");
-
-function openCart() {
-  console.log("open");
-  const url = new URL(window.location.href);
-
-  url.hash = "cart";
-
-  history.pushState({}, "", url);
-
-  cart.classList.add("active");
-  document.body.classList.add("overflow-hidden");
-}
-
-document.getElementById("close_cart").addEventListener("click", closeCart);
-document.getElementById("add_item_cart").addEventListener("click", closeCart);
-document.getElementById("cart_button").addEventListener("click", openCart);
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-document.querySelectorAll(".edit-button").forEach((button) => {
-  button.addEventListener("click", () => {
-    try {
-      closeCart();
-      const encoded = button.dataset.produk;
-      const produk = JSON.parse(atob(encoded));
-      console.log("Start");
-      sleep(300).then(() => {
-        openAddMenu(produk);
-        console.log("Executed after 1.5 seconds");
-      });
     } catch (error) {
       console.error("Gagal membaca data produk:", error);
     }

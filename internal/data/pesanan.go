@@ -121,11 +121,24 @@ func (m PesananModel) GetPesananProdukByIDTransaksi(token string) (*[]PesananPro
 						FROM produk_terkait pt
 						JOIN produk pr ON pr.id = pt.produk_id_b
 						WHERE pt.produk_id_a = pp.produk_id
+
+						-- Tidak menampilkan produk yang sudah ada di keranjang
 						AND NOT EXISTS (
 								SELECT 1
 								FROM pesanan_produk pp2
 								WHERE pp2.pesanan_id = pp.pesanan_id
-								AND pp2.produk_id = pr.id
+									AND pp2.produk_id = pr.id
+						)
+
+						-- Tidak menampilkan rekomendasi yang sudah muncul sebelumnya
+						AND NOT EXISTS (
+								SELECT 1
+								FROM pesanan_produk pp3
+								JOIN produk_terkait pt3
+										ON pt3.produk_id_a = pp3.produk_id
+								WHERE pp3.pesanan_id = pp.pesanan_id
+									AND pt3.produk_id_b = pr.id
+									AND pp3.id < pp.id
 						)
 				),
 				'[]'::jsonb

@@ -310,6 +310,7 @@ func newTemplateCache() (map[string]*template.Template, error) {
 		"./internal/views/single-produk.tmpl",
 		"./internal/views/admin-main.tmpl",
 		"./internal/views/produk-list-admin.tmpl",
+		"./internal/views/cart.tmpl",
 	)
 	if err != nil {
 		return nil, err
@@ -326,6 +327,7 @@ func newTemplateCache() (map[string]*template.Template, error) {
 	cache["single-produk"] = ts
 	cache["admin-main"] = ts
 	cache["produk-list-admin"] = ts
+	cache["cart"] = ts
 
 	return cache, nil
 }

@@ -14,6 +14,7 @@ import (
 	"selforder.pramana.net/internal/data"
 	"selforder.pramana.net/internal/validator"
 
+	"github.com/justinas/nosurf"
 	"github.com/tomasen/realip"
 )
 
@@ -229,6 +230,21 @@ func (app *application) enableCORS(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (app *application) csrf(next http.Handler) http.Handler {
+	csrfHandler := nosurf.New(next)
+
+	csrfHandler.SetBaseCookie(http.Cookie{
+		HttpOnly: true,
+		Secure:   app.config.env == "production",
+		SameSite: http.SameSiteLaxMode,
+		Path:     "/",
+	})
+
+	csrfHandler.ExemptPath("/webhook/midtrans")
+
+	return csrfHandler
 }
 
 type metricsResponseWriter struct {

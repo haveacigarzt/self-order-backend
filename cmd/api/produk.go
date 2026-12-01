@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 
 	"github.com/google/uuid"
+	"github.com/justinas/nosurf"
 
 	"github.com/shopspring/decimal"
 	"selforder.pramana.net/internal/data"
@@ -390,15 +391,16 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 		"PesananProduk": pesananProduk,
 		"Total":         formatRupiah(total),
 		"TotalQty":      totalQty,
+		"CSRFToken":     nosurf.Token(r),
 	}
 
-	result, err := json.MarshalIndent(pesananProduk, "", "  ")
-	if err != nil {
-		log.Println(err)
-		return
-	}
+	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
+	// if err != nil {
+	// 	log.Println(err)
+	// 	return
+	// }
 
-	fmt.Println(string(result))
+	// fmt.Println(string(result))
 
 	templateName := "produk"
 
@@ -573,4 +575,127 @@ func (app *application) updateGambarProdukHandler(w http.ResponseWriter, r *http
 
 	http.Redirect(w, r, fmt.Sprintf("/admin/produk/%s", produk.Slug), http.StatusSeeOther)
 
+}
+
+func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) {
+	nomorMeja, err := app.readNomorMeja(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	var input struct {
+		Nama string
+		data.Filters
+	}
+
+	v := validator.New()
+
+	qs := r.URL.Query()
+
+	input.Nama = app.readString(qs, "nama", "")
+
+	input.Filters.Page = app.readInt(qs, "page", 1, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 20, v)
+
+	input.Filters.Sort = app.readString(qs, "sort", "id")
+	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
+
+	if data.ValidateFilters(v, input.Filters); !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
+		return
+	}
+
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// Kumpulkan ID produk
+	produkIDs := make([]int64, 0, len(produkList))
+
+	for _, produk := range produkList {
+		produkIDs = append(produkIDs, produk.ID)
+	}
+
+	// Ambil seluruh gambar sekaligus
+	gambarMap, err := app.models.Gambar.GetAllByProdukIDs(produkIDs)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// Masukkan gambar ke setiap produk
+	for i := range produkList {
+		produkList[i].Gambar = buildProdukGambar(
+			gambarMap[produkList[i].ID],
+		)
+	}
+
+	// Ambil pesanan
+	var pesananProduk *[]data.PesananProduk
+	var total decimal.Decimal
+	var totalQty uint16
+	produkQty := make(map[int64]uint16)
+	produkCatatan := make(map[int64]string)
+
+	cookie, err := r.Cookie("transaction_id")
+	if err == nil && cookie.Value != "" {
+		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksi(cookie.Value)
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+		for i := range *pesananProduk {
+			item := &(*pesananProduk)[i]
+			total = total.Add(item.Subtotal)
+			totalQty += item.Produk.Qty
+			produkQty[item.Produk.ID] = item.Produk.Qty
+			produkCatatan[item.Produk.ID] = item.Produk.Catatan
+			for _, produk := range produkList {
+				if item.Produk.ID == produk.ID {
+					item.Produk.Gambar = produk.Gambar
+					break
+				}
+			}
+			for i := range item.ProdukTerkait {
+				produkTerkait := &item.ProdukTerkait[i]
+				for _, produk := range produkList {
+					if produkTerkait.ID == produk.ID {
+						produkTerkait.Gambar = produk.Gambar
+						break
+					}
+				}
+			}
+		}
+	} else {
+		pesananProduk = &[]data.PesananProduk{}
+		app.badRequestResponse(w, r, err)
+		return
+	}
+
+	viewData := map[string]any{
+		"NomorMeja":     nomorMeja,
+		"PesananProduk": pesananProduk,
+		"Total":         formatRupiah(total),
+		"TotalQty":      totalQty,
+		"CSRFToken":     nosurf.Token(r),
+	}
+
+	result, err := json.MarshalIndent(pesananProduk, "", "  ")
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	fmt.Println(string(result))
+
+	templateName := "cart"
+
+	err = app.render(w, r, http.StatusOK, templateName, viewData)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
 }

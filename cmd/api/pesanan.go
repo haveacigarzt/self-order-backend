@@ -2,10 +2,10 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 
 	"selforder.pramana.net/internal/data"
 	"selforder.pramana.net/internal/validator"
@@ -20,31 +20,11 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 
 	var input data.PesananProdukInput
 
-	err = r.ParseForm()
+	err = json.NewDecoder(r.Body).Decode(&input)
 	if err != nil {
 		app.badRequestResponse(w, r, err)
 		return
 	}
-
-	fmt.Println(r.PostForm)
-
-	produkID, err := strconv.ParseInt(r.FormValue("produk_id"), 10, 64)
-	if err != nil {
-		app.badRequestResponse(w, r, err)
-		return
-	}
-
-	quantity, err := strconv.ParseInt(r.FormValue("quantity"), 10, 64)
-	if err != nil {
-		app.badRequestResponse(w, r, err)
-		return
-	}
-
-	catatan := r.FormValue("catatan")
-
-	input.ProdukID = &produkID
-	input.Quantity = &quantity
-	input.Catatan = &catatan
 
 	v := validator.New()
 
@@ -213,6 +193,13 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 		})
 	}
 
+	redirectRoute := r.Header.Get("Redirect-Route")
+
+	if redirectRoute != "" {
+		http.Redirect(w, r, redirectRoute, http.StatusSeeOther)
+		return
+	}
+
 	http.Redirect(w, r, fmt.Sprintf("/meja/%d", nomorMeja), http.StatusSeeOther)
 }
 
@@ -270,6 +257,13 @@ func (app *application) removePesananHandler(w http.ResponseWriter, r *http.Requ
 	// if err != nil {
 	// 	app.serverErrorResponse(w, r, err)
 	// }
+
+	redirectRoute := r.Header.Get("Redirect-Route")
+
+	if redirectRoute != "" {
+		http.Redirect(w, r, redirectRoute, http.StatusSeeOther)
+		return
+	}
 
 	http.Redirect(w, r, fmt.Sprintf("/meja/%d", nomorMeja), http.StatusSeeOther)
 

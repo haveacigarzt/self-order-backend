@@ -1,4 +1,4 @@
-@import "tailwindcss";
+/* @import "tailwindcss"; */
 
 :root {
   --color-primary: rgb(35, 187, 48);
@@ -98,7 +98,6 @@ button:focus-visible {
 .add-menu {
   position: fixed;
   inset: 0;
-  z-index: 51;
 
   background: white;
 
@@ -110,10 +109,22 @@ button:focus-visible {
   transform: translateY(0);
 }
 
+#add-menu {
+  z-index: 52;
+}
+
+#cart {
+  position: fixed;
+  /* inset: 0; */
+
+  background: white;
+  z-index: 51;
+}
+
 #modal_image_carousel {
   position: fixed;
   inset: 0;
-  z-index: 52;
+  z-index: 53;
 
   /* Semi-transparent background is required to see the blur */
   background-color: rgba(0, 0, 0, 0.4);
