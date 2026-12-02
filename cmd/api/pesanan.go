@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/justinas/nosurf"
+	"github.com/shopspring/decimal"
 	"selforder.pramana.net/internal/data"
 	"selforder.pramana.net/internal/validator"
 )
@@ -267,4 +269,115 @@ func (app *application) removePesananHandler(w http.ResponseWriter, r *http.Requ
 
 	http.Redirect(w, r, fmt.Sprintf("/meja/%d", nomorMeja), http.StatusSeeOther)
 
+}
+
+func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Request) {
+	nomorMeja, err := app.readNomorMeja(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	var input struct {
+		Nama string
+		data.Filters
+	}
+
+	v := validator.New()
+
+	qs := r.URL.Query()
+
+	input.Nama = app.readString(qs, "nama", "")
+
+	input.Filters.Page = app.readInt(qs, "page", 1, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 20, v)
+
+	input.Filters.Sort = app.readString(qs, "sort", "id")
+	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
+
+	if data.ValidateFilters(v, input.Filters); !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
+		return
+	}
+
+	// Ambil pesanan
+	var pesananProduk *[]data.PesananProduk
+	var total decimal.Decimal
+	var totalQty uint16
+
+	cookie, err := r.Cookie("transaction_id")
+	if err == nil && cookie.Value != "" {
+		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksi(cookie.Value)
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+		for i := range *pesananProduk {
+			item := &(*pesananProduk)[i]
+			total = total.Add(item.Subtotal)
+			totalQty += item.Produk.Qty
+		}
+	} else {
+		pesananProduk = &[]data.PesananProduk{}
+		app.badRequestResponse(w, r, err)
+		return
+	}
+
+	viewData := map[string]any{
+		"NomorMeja": nomorMeja,
+		"Total":     formatRupiah(total),
+		"TotalQty":  totalQty,
+		"CSRFToken": nosurf.Token(r),
+	}
+
+	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
+	// if err != nil {
+	// 	log.Println(err)
+	// 	return
+	// }
+
+	// fmt.Println(string(result))
+
+	templateName := "pembayaran"
+
+	err = app.render(w, r, http.StatusOK, templateName, viewData)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+}
+
+func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.Request) {
+	nomorMeja, err := app.readNomorMeja(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	var input data.PesananPembayaranInput
+
+	err = json.NewDecoder(r.Body).Decode(&input)
+	if err != nil {
+		app.badRequestResponse(w, r, err)
+		return
+	}
+
+	v := validator.New()
+
+	data.ValidatePesananPembayaran(v, &input)
+	fmt.Println("sini")
+
+	if !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
+		return
+	}
+
+	fmt.Println(nomorMeja)
+	fmt.Printf("Nama Pemesan: %s\n", input.NamaPemesan)
+	if input.EmailPemesan != nil {
+		fmt.Printf("Email Pemesan: %s\n", *input.EmailPemesan)
+	} else {
+		fmt.Println("Email Pemesan: nil")
+	}
+	fmt.Printf("Metode Pembayaran: %s\n", input.MetodePembayaran)
 }

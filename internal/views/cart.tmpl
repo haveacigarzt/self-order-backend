@@ -71,7 +71,7 @@
           </div>
           <div class="px-4">
             <div class="flex justify-between mb-3 mt-2">
-              <div class="font-bold">Ordered items ({{ len .PesananProduk }})</div>
+              <div class="font-bold">Ordered items ({{ .TotalQty }})</div>
               <button id="add_item_cart" class="px-2 py-0.5 rounded text-sm shadow bg-primary">+ Add item</button>
             </div>
             <div class="border border-b-0 border-gray-300 rounded">
@@ -82,7 +82,7 @@
                     <button class="px-2 py-0.5 rounded border border-primary text-sm edit-button" data-produk="{{ .Produk | toJSON}}">Edit</button>
                   </div>
                   <div class="text-sm font-light">
-                    &times; {{ .Produk.Qty }}
+                    <span data-harga={{ .HargaSaatPesan }}></span> &times; {{ .Produk.Qty }}
                   </div>
                   <div class="text-sm italic font-light">
                     <i class="fa-regular fa-note-sticky"></i>
@@ -98,14 +98,16 @@
           </div>
         </div>
 
-        <div class="fixed bottom-0 inset-x-0 z-50">
+        <div class="fixed bottom-0 inset-x-0 z-50 max-w-125 mx-auto">
           <div class="flex justify-between gap-3 p-4 bg-gray-100 border-y border-gray-300">
               <div>
                 <div class="-mb-1">Total</div>
                 <div class="text-2xl">{{.Total}}</div>
               </div>
               <div class="my-auto">
-                <button id="pembayaran_button" class="bg-primary rounded p-3 shadow">Pembayaran</button>
+                <a href="/meja/{{.NomorMeja}}/pembayaran">
+                  <button class="bg-primary rounded p-3 shadow">Pembayaran</button>
+                </a>
               </div>
           </div>
           <div class="bg-linear-to-t from-white to-gray-200 h-3"></div>

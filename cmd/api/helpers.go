@@ -304,13 +304,12 @@ func newTemplateCache() (map[string]*template.Template, error) {
 		"./internal/views/back-to-top.tmpl",
 		"./internal/views/footer.tmpl",
 		"./internal/views/modal-produk.tmpl",
-		"./internal/views/modal-cart.tmpl",
-		"./internal/views/modal-pembayaran.tmpl",
 		"./internal/views/error.tmpl",
 		"./internal/views/single-produk.tmpl",
 		"./internal/views/admin-main.tmpl",
 		"./internal/views/produk-list-admin.tmpl",
 		"./internal/views/cart.tmpl",
+		"./internal/views/pembayaran.tmpl",
 	)
 	if err != nil {
 		return nil, err
@@ -321,13 +320,12 @@ func newTemplateCache() (map[string]*template.Template, error) {
 	cache["back-to-top"] = ts
 	cache["footer"] = ts
 	cache["modal-produk"] = ts
-	cache["modal-cart"] = ts
-	cache["modal-pembayaran"] = ts
 	cache["error"] = ts
 	cache["single-produk"] = ts
 	cache["admin-main"] = ts
 	cache["produk-list-admin"] = ts
 	cache["cart"] = ts
+	cache["pembayaran"] = ts
 
 	return cache, nil
 }

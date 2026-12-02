@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -57,6 +58,32 @@ func ValidatePesananProduk(v *validator.Validator, input *PesananProdukInput) {
 	if input.Catatan != nil {
 		v.Check(len(*input.Catatan) <= 1000, "catatan", "maksimal 1000 karakter")
 	}
+}
+
+type PesananPembayaranInput struct {
+	NamaPemesan      string  `json:"nama_pemesan"`
+	EmailPemesan     *string `json:"email_pemesan"`
+	MetodePembayaran string  `json:"metode_pembayaran"`
+}
+
+func ValidatePesananPembayaran(v *validator.Validator, input *PesananPembayaranInput) {
+	v.Check(input.NamaPemesan != "", "nama_pemesan", "Nama pemesan wajib diisi")
+	v.Check(len(input.NamaPemesan) <= 100, "nama_pemesan", "Nama pemesan maksimal 100 karakter")
+
+	if input.EmailPemesan != nil && *input.EmailPemesan != "" {
+		v.Check(
+			validator.Matches(*input.EmailPemesan, validator.EmailRX),
+			"email_pemesan",
+			"Format email tidak valid",
+		)
+	}
+
+	v.Check(input.MetodePembayaran != "", "metode_pembayaran", "Metode pembayaran wajib dipilih")
+	v.Check(
+		slices.Contains([]string{"qris", "cash", "transfer"}, input.MetodePembayaran),
+		"metode_pembayaran",
+		"Metode pembayaran tidak valid",
+	)
 }
 
 type PesananModel struct {

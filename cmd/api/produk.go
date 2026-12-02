@@ -683,13 +683,13 @@ func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) 
 		"CSRFToken":     nosurf.Token(r),
 	}
 
-	result, err := json.MarshalIndent(pesananProduk, "", "  ")
-	if err != nil {
-		log.Println(err)
-		return
-	}
+	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
+	// if err != nil {
+	// 	log.Println(err)
+	// 	return
+	// }
 
-	fmt.Println(string(result))
+	// fmt.Println(string(result))
 
 	templateName := "cart"
 
