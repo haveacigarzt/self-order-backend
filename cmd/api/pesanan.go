@@ -425,7 +425,7 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 	var s snap.Client
 
 	s.New(
-		"Mid-server-evrMavLZ3u9QaM3cCucSPIjt",
+		"serverkey",
 		midtrans.Sandbox,
 	)
 
