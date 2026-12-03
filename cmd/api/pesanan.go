@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
@@ -425,7 +426,7 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 	var s snap.Client
 
 	s.New(
-		"serverkey",
+		os.Getenv("MIDTRANS_SERVER_KEY"),
 		midtrans.Sandbox,
 	)
 
