@@ -32,14 +32,38 @@ pembayaran.addEventListener("submit", async (e) => {
       }),
       headers: {
         "X-CSRF-Token": csrfToken,
-        // "Redirect-Route": `/meja/${noMeja}/cart`,
       },
     });
+    const result = await response.json();
+
     if (!response.ok) {
-      console.log(response);
-      throw new Error("Gagal menambahkan pembayaran");
+      console.log(result);
+      throw new Error(result.error || "Gagal menambahkan pembayaran");
     }
-    window.location.href = response.url;
+
+    // console.log("Token:", result.snap.token);
+    // console.log("Redirect URL:", result.snap.redirect_url);
+    window.snap.pay(result.snap.token, {
+      onSuccess: function (result) {
+        /* You may add your own implementation here */
+        alert("payment success!");
+        console.log(result);
+      },
+      onPending: function (result) {
+        /* You may add your own implementation here */
+        alert("wating your payment!");
+        console.log(result);
+      },
+      onError: function (result) {
+        /* You may add your own implementation here */
+        alert("payment failed!");
+        console.log(result);
+      },
+      onClose: function () {
+        /* You may add your own implementation here */
+        alert("you closed the popup without finishing the payment");
+      },
+    });
   } catch (error) {
     console.error(error);
     alert("Gagal menambahkan pembayaran. Silakan coba kembali.");

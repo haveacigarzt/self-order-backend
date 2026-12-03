@@ -22,6 +22,10 @@ github.com/lib/pq/internal/proto
 github.com/lib/pq/oid
 github.com/lib/pq/pqerror
 github.com/lib/pq/scram
+# github.com/midtrans/midtrans-go v1.3.8
+## explicit; go 1.13
+github.com/midtrans/midtrans-go
+github.com/midtrans/midtrans-go/snap
 # github.com/shopspring/decimal v1.6.0
 ## explicit; go 1.10
 github.com/shopspring/decimal

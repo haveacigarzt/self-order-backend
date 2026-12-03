@@ -86,6 +86,11 @@ func ValidatePesananPembayaran(v *validator.Validator, input *PesananPembayaranI
 	)
 }
 
+type PembayaranResponse struct {
+	Token       string `json:"token"`
+	RedirectURL string `json:"redirect_url"`
+}
+
 type PesananModel struct {
 	DB *sql.DB
 }

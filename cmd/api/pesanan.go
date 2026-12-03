@@ -5,9 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
+	"strconv"
+	"strings"
 
+	"github.com/google/uuid"
 	"github.com/justinas/nosurf"
+	"github.com/midtrans/midtrans-go"
+	"github.com/midtrans/midtrans-go/snap"
 	"github.com/shopspring/decimal"
 	"selforder.pramana.net/internal/data"
 	"selforder.pramana.net/internal/validator"
@@ -365,7 +371,6 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 	v := validator.New()
 
 	data.ValidatePesananPembayaran(v, &input)
-	fmt.Println("sini")
 
 	if !v.Valid() {
 		app.failedValidationResponse(w, r, v.Errors)
@@ -380,4 +385,96 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 		fmt.Println("Email Pemesan: nil")
 	}
 	fmt.Printf("Metode Pembayaran: %s\n", input.MetodePembayaran)
+
+	// Ambil pesanan
+	var pesananProduk *[]data.PesananProduk
+	var total decimal.Decimal
+
+	cookie, err := r.Cookie("transaction_id")
+	if err == nil && cookie.Value != "" {
+		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksi(cookie.Value)
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+		for i := range *pesananProduk {
+			item := &(*pesananProduk)[i]
+			total = total.Add(item.Subtotal)
+		}
+	} else {
+		pesananProduk = &[]data.PesananProduk{}
+		app.badRequestResponse(w, r, err)
+		return
+	}
+
+	items := make([]midtrans.ItemDetails, 0, len(*pesananProduk))
+
+	for _, item := range *pesananProduk {
+		items = append(items, midtrans.ItemDetails{
+			ID:    strconv.FormatInt(int64(item.Produk.ID), 10),
+			Name:  item.Produk.Nama,
+			Price: item.HargaSaatPesan.IntPart(),
+			Qty:   int32(item.Produk.Qty),
+		})
+	}
+
+	//SAMPLE REQUEST START HERE
+	fmt.Println("disini -1")
+
+	// 1. Initiate Snap client
+	var s snap.Client
+
+	s.New(
+		"Mid-server-evrMavLZ3u9QaM3cCucSPIjt",
+		midtrans.Sandbox,
+	)
+
+	// Use to midtrans.Production if you want Production Environment (accept real transaction).
+	orderID := strings.ReplaceAll(uuid.NewString(), "-", "")
+
+	// 2. Initiate Snap request param
+	req := &snap.Request{
+		TransactionDetails: midtrans.TransactionDetails{
+			OrderID:  orderID,
+			GrossAmt: total.IntPart(),
+		},
+		CreditCard: &snap.CreditCardDetails{
+			Secure: true,
+		},
+		CustomerDetail: &midtrans.CustomerDetails{
+			FName: input.NamaPemesan,
+			Email: *input.EmailPemesan,
+		},
+		Items: &items,
+	}
+
+	// 3. Execute request create Snap transaction to Midtrans Snap API
+	snapResp, err := s.CreateTransaction(req)
+
+	midtransErr, ok := err.(*midtrans.Error)
+
+	if ok && midtransErr != nil {
+		log.Printf("Midtrans error: %+v", midtransErr)
+		return
+	}
+
+	if snapResp == nil {
+		log.Println("Midtrans response nil")
+		return
+	}
+
+	headers := make(http.Header)
+	headers.Set("Location", fmt.Sprintf("/meja/%d/pembayaran", nomorMeja))
+
+	response := data.PembayaranResponse{
+		Token:       snapResp.Token,
+		RedirectURL: snapResp.RedirectURL,
+	}
+
+	err = app.writeJSON(w, http.StatusOK, envelope{"snap": response}, headers)
+
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
 }
