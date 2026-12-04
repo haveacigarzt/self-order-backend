@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/joho/godotenv"
 	"github.com/justinas/nosurf"
 	"github.com/midtrans/midtrans-go"
 	"github.com/midtrans/midtrans-go/snap"
@@ -422,6 +423,11 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 	//SAMPLE REQUEST START HERE
 	fmt.Println("disini -1")
 
+	err = godotenv.Load()
+	if err != nil {
+		log.Println("Warning: .env file not found")
+	}
+
 	// 1. Initiate Snap client
 	var s snap.Client
 
@@ -429,6 +435,8 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 		os.Getenv("MIDTRANS_SERVER_KEY"),
 		midtrans.Sandbox,
 	)
+
+	fmt.Println(os.Getenv("MIDTRANS_SERVER_KEY"))
 
 	// Use to midtrans.Production if you want Production Environment (accept real transaction).
 	orderID := strings.ReplaceAll(uuid.NewString(), "-", "")
@@ -478,4 +486,39 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 		app.serverErrorResponse(w, r, err)
 		return
 	}
+}
+
+func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *http.Request) {
+	fmt.Println("midtrans weeeebhook")
+	// 1. Initialize empty map
+	var notificationPayload map[string]interface{}
+
+	if err := json.NewDecoder(r.Body).Decode(&notificationPayload); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	orderId, exists := notificationPayload["order_id"].(string)
+	if !exists || orderId == "" {
+		http.Error(w, "Invalid order_id", http.StatusBadRequest)
+		return
+	}
+
+	transactionStatusResp, err := app.midtransClient.CheckTransaction(orderId)
+	if err != nil {
+		app.logger.Error("Failed to check Midtrans transaction",
+			"order_id", orderId,
+			"error", err.GetMessage(),
+		)
+
+		http.Error(w, "Failed to verify transaction", http.StatusInternalServerError)
+		return
+	}
+
+	if transactionStatusResp == nil {
+		http.Error(w, "Empty transaction response", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte("ok"))
 }

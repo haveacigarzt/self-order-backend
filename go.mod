@@ -16,6 +16,7 @@ require (
 
 require (
 	github.com/google/uuid v1.6.0 // indirect
+	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/justinas/nosurf v1.2.0 // indirect
 	github.com/midtrans/midtrans-go v1.3.8 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect

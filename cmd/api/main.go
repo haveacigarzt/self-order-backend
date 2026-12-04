@@ -17,7 +17,10 @@ import (
 	// Import the pq driver so that it can register itself with the database/sql
 	// package. Note that we alias this import to the blank identifier, to stop the Go
 	// compiler complaining that the package isn't being used.
+	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
+	"github.com/midtrans/midtrans-go"
+	"github.com/midtrans/midtrans-go/coreapi"
 	"selforder.pramana.net/internal/data"
 	"selforder.pramana.net/internal/mailer"
 	"selforder.pramana.net/internal/vcs"
@@ -63,12 +66,13 @@ type config struct {
 }
 
 type application struct {
-	config        config
-	logger        *slog.Logger
-	models        data.Models
-	wg            sync.WaitGroup
-	mailer        mailer.Mailer
-	templateCache map[string]*template.Template
+	config         config
+	logger         *slog.Logger
+	models         data.Models
+	wg             sync.WaitGroup
+	mailer         mailer.Mailer
+	templateCache  map[string]*template.Template
+	midtransClient coreapi.Client
 }
 
 func main() {
@@ -106,6 +110,12 @@ func main() {
 	displayVersion := flag.Bool("version", false, "Display version and exit")
 
 	flag.Parse()
+
+	err := godotenv.Load()
+	if err != nil {
+		fmt.Println("Warning: .env file not found")
+		os.Exit(0)
+	}
 
 	// If the version flag value is true, then print out the version number and
 	// immediately exit.
@@ -147,12 +157,20 @@ func main() {
 		os.Exit(1)
 	}
 
+	var midtransClient coreapi.Client
+
+	midtransClient.New(
+		os.Getenv("MIDTRANS_SERVER_KEY"),
+		midtrans.Sandbox,
+	)
+
 	app := &application{
-		config:        cfg,
-		logger:        logger,
-		models:        data.NewModels(db),
-		mailer:        mailer.New(cfg.smtp.host, cfg.smtp.port, cfg.smtp.username, cfg.smtp.password, cfg.smtp.sender),
-		templateCache: templateCache,
+		config:         cfg,
+		logger:         logger,
+		models:         data.NewModels(db),
+		mailer:         mailer.New(cfg.smtp.host, cfg.smtp.port, cfg.smtp.username, cfg.smtp.password, cfg.smtp.sender),
+		templateCache:  templateCache,
+		midtransClient: midtransClient,
 	}
 
 	// Call app.serve() to start the server.
