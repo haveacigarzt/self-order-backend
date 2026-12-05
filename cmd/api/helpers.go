@@ -401,3 +401,7 @@ func buildProdukGambar(gambarList []data.ProdukGambar) []data.ProdukGambar {
 
 	return result
 }
+
+func stringPtr(s string) *string {
+	return &s
+}

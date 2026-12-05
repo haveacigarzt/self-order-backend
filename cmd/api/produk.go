@@ -612,7 +612,7 @@ func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	fmt.Printf("Panjang ProdukList: %d", len(produkList))
+	// fmt.Printf("Panjang ProdukList: %d", len(produkList))
 
 	// Kumpulkan ID produk
 	produkIDs := make([]int64, 0, len(produkList))
@@ -663,16 +663,16 @@ func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) 
 			}
 			for i := range item.ProdukTerkait {
 				produkTerkait := &item.ProdukTerkait[i]
-				fmt.Println(produkTerkait.Nama)
+				// fmt.Println(produkTerkait.Nama)
 				for _, produk := range produkList {
-					fmt.Printf("%d", produkTerkait.ID)
-					fmt.Printf("%d", produk.ID)
+					// fmt.Printf("%d", produkTerkait.ID)
+					// fmt.Printf("%d", produk.ID)
 					if produkTerkait.ID == produk.ID {
 						produkTerkait.Gambar = produk.Gambar
 						break
 					}
 				}
-				fmt.Printf("Gambar: %+v\n", produkTerkait.Gambar)
+				// fmt.Printf("Gambar: %+v\n", produkTerkait.Gambar)
 			}
 		}
 	} else {

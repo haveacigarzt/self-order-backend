@@ -22,6 +22,7 @@ type Models struct {
 	Permissions PermissionModel // Add a new Permissions field.
 	Pesanan     PesananModel
 	Gambar      GambarModel
+	Pembayaran  PembayaranModel
 }
 
 // For ease of use, we also add a New() method which returns a Models struct containing
@@ -35,5 +36,6 @@ func NewModels(db *sql.DB) Models {
 		Permissions: PermissionModel{DB: db}, // Initialize a new PermissionModel instance.
 		Pesanan:     PesananModel{DB: db},
 		Gambar:      GambarModel{DB: db},
+		Pembayaran:  PembayaranModel{DB: db},
 	}
 }

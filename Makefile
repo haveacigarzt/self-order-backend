@@ -41,6 +41,11 @@ db/migrations/up: confirm
 	@echo 'Running up migrations...'
 	migrate -path ./migrations -database ${SELF_ORDER_DB_DSN} up
 
+.PHONY: db/migrations/force
+db/migrations/force:
+	@echo 'Force migration to version ${version}...'
+	migrate -path ./migrations -database ${SELF_ORDER_DB_DSN} force ${version}
+
 #===========================================================================#
 # BUILD
 #===========================================================================#

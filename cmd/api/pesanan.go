@@ -379,46 +379,56 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	fmt.Println(nomorMeja)
-	fmt.Printf("Nama Pemesan: %s\n", input.NamaPemesan)
-	if input.EmailPemesan != nil {
-		fmt.Printf("Email Pemesan: %s\n", *input.EmailPemesan)
-	} else {
-		fmt.Println("Email Pemesan: nil")
-	}
-	fmt.Printf("Metode Pembayaran: %s\n", input.MetodePembayaran)
+	// fmt.Println(nomorMeja)
+	// fmt.Printf("Nama Pemesan: %s\n", input.NamaPemesan)
+	// if input.EmailPemesan != nil {
+	// 	fmt.Printf("Email Pemesan: %s\n", *input.EmailPemesan)
+	// } else {
+	// 	fmt.Println("Email Pemesan: nil")
+	// }
+	// fmt.Printf("Metode Pembayaran: %s\n", input.MetodePembayaran)
 
 	// Ambil pesanan
-	var pesananProduk *[]data.PesananProduk
-	var total decimal.Decimal
-
 	cookie, err := r.Cookie("transaction_id")
-	if err == nil && cookie.Value != "" {
-		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksi(cookie.Value)
-		if err != nil {
-			app.serverErrorResponse(w, r, err)
-			return
-		}
-		for i := range *pesananProduk {
-			item := &(*pesananProduk)[i]
-			total = total.Add(item.Subtotal)
-		}
-	} else {
-		pesananProduk = &[]data.PesananProduk{}
+	if err != nil {
 		app.badRequestResponse(w, r, err)
 		return
 	}
 
+	if cookie.Value == "" {
+		app.badRequestResponse(w, r, errors.New("transaction_id cookie is empty"))
+		return
+	}
+
+	pesanan, err := app.models.Pesanan.GetPesananByIDTransaksi(cookie.Value)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	pesananProduk, err := app.models.Pesanan.GetPesananProdukByIDTransaksi(cookie.Value)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	var totalItems int64
+
 	items := make([]midtrans.ItemDetails, 0, len(*pesananProduk))
 
 	for _, item := range *pesananProduk {
+		price := item.HargaSaatPesan.IntPart()
+		qty := int32(item.Produk.Qty)
 		items = append(items, midtrans.ItemDetails{
 			ID:    strconv.FormatInt(int64(item.Produk.ID), 10),
 			Name:  item.Produk.Nama,
-			Price: item.HargaSaatPesan.IntPart(),
-			Qty:   int32(item.Produk.Qty),
+			Price: price,
+			Qty:   qty,
 		})
+		totalItems += price * int64(qty)
 	}
+
+	fmt.Println("Total item:", totalItems)
+	fmt.Println("Total pesanan:", pesanan.TotalAmount)
 
 	//SAMPLE REQUEST START HERE
 	fmt.Println("disini -1")
@@ -439,13 +449,17 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 	fmt.Println(os.Getenv("MIDTRANS_SERVER_KEY"))
 
 	// Use to midtrans.Production if you want Production Environment (accept real transaction).
-	orderID := strings.ReplaceAll(uuid.NewString(), "-", "")
+	orderID := fmt.Sprintf(
+		"%d-%s",
+		pesanan.ID,
+		strings.ReplaceAll(uuid.NewString(), "-", ""),
+	)
 
 	// 2. Initiate Snap request param
 	req := &snap.Request{
 		TransactionDetails: midtrans.TransactionDetails{
 			OrderID:  orderID,
-			GrossAmt: total.IntPart(),
+			GrossAmt: int64(pesanan.TotalAmount),
 		},
 		CreditCard: &snap.CreditCardDetails{
 			Secure: true,
@@ -464,11 +478,28 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 
 	if ok && midtransErr != nil {
 		log.Printf("Midtrans error: %+v", midtransErr)
+		app.serverErrorResponse(w, r, err)
 		return
 	}
 
 	if snapResp == nil {
+		app.serverErrorResponse(w, r, errors.New("midtrans returned empty response"))
 		log.Println("Midtrans response nil")
+		return
+	}
+
+	//save pembayaran ke db
+	pembayaran := &data.Pembayaran{
+		PesananID:         pesanan.ID,
+		OrderID:           orderID,
+		TransactionStatus: "pending",
+		GrossAmount:       decimal.NewFromInt(int64(pesanan.TotalAmount)),
+		PaymentDetails:    json.RawMessage(`{}`),
+	}
+
+	insertErr := app.models.Pembayaran.Insert(pembayaran)
+	if insertErr != nil {
+		app.serverErrorResponse(w, r, insertErr)
 		return
 	}
 
@@ -519,6 +550,114 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		http.Error(w, "Empty transaction response", http.StatusInternalServerError)
 		return
 	}
+
+	responseJSON, marshalErr := json.Marshal(transactionStatusResp)
+	if marshalErr != nil {
+		fmt.Println("Marshal error:", marshalErr)
+		return
+	}
+
+	var payload map[string]json.RawMessage
+
+	if unmarshalErr := json.Unmarshal(responseJSON, &payload); unmarshalErr != nil {
+		fmt.Println("Unmarshal error:", unmarshalErr)
+		return
+	}
+
+	var notification data.MidtransNotification
+
+	if err := json.Unmarshal(responseJSON, &notification); err != nil {
+		fmt.Println("Unmarshal notification error:", err)
+		return
+	}
+
+	excludedFields := map[string]bool{
+		"order_id":           true,
+		"transaction_id":     true,
+		"payment_type":       true,
+		"transaction_status": true,
+		"fraud_status":       true,
+		"gross_amount":       true,
+		"status_code":        true,
+		"status_message":     true,
+		"signature_key":      true,
+		"transaction_time":   true,
+		"settlement_time":    true,
+		"expiry_time":        true,
+		"currency":           true,
+		"merchant_id":        true,
+	}
+
+	details := make(map[string]json.RawMessage)
+
+	for key, value := range payload {
+		if !excludedFields[key] {
+			details[key] = value
+		}
+	}
+
+	// Ambil pembayaran dari DB
+	pembayaran, dbErr := app.models.Pembayaran.GetByOrderID(notification.OrderID)
+	if dbErr != nil {
+		app.serverErrorResponse(w, r, dbErr)
+		return
+	}
+
+	// Marshal payment details
+	paymentDetails, marshalDetailsErr := json.Marshal(details)
+	if marshalDetailsErr != nil {
+		app.serverErrorResponse(w, r, marshalDetailsErr)
+		return
+	}
+
+	// Convert gross amount
+	grossAmount, decimalErr := decimal.NewFromString(notification.GrossAmount)
+	if decimalErr != nil {
+		app.serverErrorResponse(w, r, decimalErr)
+		return
+	}
+
+	// Update pembayaran
+	pembayaranNew := &data.Pembayaran{
+		PesananID:         pembayaran.PesananID,
+		OrderID:           notification.OrderID,
+		TransactionID:     stringPtr(notification.TransactionID),
+		PaymentType:       stringPtr(notification.PaymentType),
+		TransactionStatus: notification.TransactionStatus,
+		FraudStatus:       stringPtr(notification.FraudStatus),
+		GrossAmount:       grossAmount,
+		StatusCode:        stringPtr(notification.StatusCode),
+		StatusMessage:     stringPtr(notification.StatusMessage),
+		PaymentDetails:    paymentDetails,
+	}
+
+	updateErr := app.models.Pembayaran.UpdateByOrderID(pembayaranNew)
+	if updateErr != nil {
+		app.serverErrorResponse(w, r, updateErr)
+		return
+	}
+
+	switch notification.TransactionStatus {
+	case "settlement":
+		// Pembayaran berhasil
+		// Update pesanan menjadi paid
+
+	case "capture":
+		// Untuk kartu kredit, periksa fraud_status
+		if notification.FraudStatus == "accept" {
+			// Update pesanan menjadi paid
+		}
+
+	case "pending":
+		// Pesanan tetap menunggu pembayaran
+
+	case "deny", "expire", "cancel":
+		// Pembayaran gagal
+		// Pesanan tetap menunggu pembayaran
+	}
+
+	fmt.Printf("%+v\n", pembayaran)
+
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte("ok"))
 }

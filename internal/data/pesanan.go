@@ -36,6 +36,7 @@ type Pesanan struct {
 
 type PesananProduk struct {
 	ID             int64           `json:"id"`
+	PesananID      int64           `json:"pesanan_id"`
 	Produk         Produk          `json:"produk"`
 	HargaSaatPesan decimal.Decimal `json:"harga_saat_pesan"`
 	Subtotal       decimal.Decimal `json:"subtotal"`
@@ -123,6 +124,7 @@ func (m PesananModel) GetPesananProdukByIDTransaksi(token string) (*[]PesananPro
 	query = `
     SELECT
         pp.id,
+        pp.pesanan_id,
         pp.produk_id,
         pp.qty,
         pp.catatan,
@@ -194,6 +196,7 @@ func (m PesananModel) GetPesananProdukByIDTransaksi(token string) (*[]PesananPro
 
 		err := rows.Scan(
 			&produk.ID,
+			&produk.PesananID,
 			&produk.Produk.ID,
 			&produk.Produk.Qty,
 			&produk.Produk.Catatan,
@@ -231,7 +234,7 @@ func (m PesananModel) GetPesananByIDTransaksi(token string) (*Pesanan, error) {
 	defer cancel()
 
 	query := `
-		SELECT id
+		SELECT id, total_amount
 		FROM pesanan
 		WHERE id_transaksi = $1
 	`
@@ -240,6 +243,7 @@ func (m PesananModel) GetPesananByIDTransaksi(token string) (*Pesanan, error) {
 
 	err := m.DB.QueryRowContext(ctx, query, token).Scan(
 		&pesanan.ID,
+		&pesanan.TotalAmount,
 	)
 
 	if err != nil {
