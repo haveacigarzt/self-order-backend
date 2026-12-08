@@ -284,6 +284,16 @@ func generateRandomString() (string, error) {
 	return hex.EncodeToString(bytes), nil
 }
 
+func generateRandomStringShort() (string, error) {
+	bytes := make([]byte, 4) // 32-bit
+
+	if _, err := rand.Read(bytes); err != nil {
+		return "", err
+	}
+
+	return hex.EncodeToString(bytes), nil
+}
+
 func newTemplateCache() (map[string]*template.Template, error) {
 	cache := make(map[string]*template.Template)
 
@@ -310,6 +320,7 @@ func newTemplateCache() (map[string]*template.Template, error) {
 		"./internal/views/produk-list-admin.tmpl",
 		"./internal/views/cart.tmpl",
 		"./internal/views/pembayaran.tmpl",
+		"./internal/views/pesanan.tmpl",
 	)
 	if err != nil {
 		return nil, err
@@ -326,6 +337,7 @@ func newTemplateCache() (map[string]*template.Template, error) {
 	cache["produk-list-admin"] = ts
 	cache["cart"] = ts
 	cache["pembayaran"] = ts
+	cache["pesanan"] = ts
 
 	return cache, nil
 }

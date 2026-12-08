@@ -42,6 +42,7 @@ type MidtransNotification struct {
 	GrossAmount       string `json:"gross_amount"`
 	StatusCode        string `json:"status_code"`
 	StatusMessage     string `json:"status_message"`
+	SignatureKey      string `json:"signature_key"`
 }
 
 type PembayaranModel struct {
@@ -161,7 +162,7 @@ func (m PembayaranModel) GetByOrderID(orderId string) (*Pembayaran, error) {
 	return &pembayaran, nil
 }
 
-func (m PembayaranModel) UpdateByOrderID(pembayaran *Pembayaran) error {
+func (m PembayaranModel) UpdateByOrderID(ctx context.Context, tx *sql.Tx, pembayaran *Pembayaran) error {
 	query := `
         UPDATE pembayaran
         SET
@@ -175,12 +176,13 @@ func (m PembayaranModel) UpdateByOrderID(pembayaran *Pembayaran) error {
             payment_details = $8::jsonb,
             updated_at = NOW()
         WHERE order_id = $9
+				AND (
+						transaction_status <> 'settlement'
+						OR $3 = 'settlement'
+				)
     `
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
-	result, err := m.DB.ExecContext(ctx, query,
+	result, err := tx.ExecContext(ctx, query,
 		pembayaran.TransactionID,
 		pembayaran.PaymentType,
 		pembayaran.TransactionStatus,
@@ -201,7 +203,27 @@ func (m PembayaranModel) UpdateByOrderID(pembayaran *Pembayaran) error {
 	}
 
 	if rowsAffected == 0 {
-		return ErrRecordNotFound
+		// Periksa apakah order_id memang tidak ditemukan
+		// atau update diabaikan karena status sudah settlement.
+		var exists bool
+
+		err := tx.QueryRowContext(ctx,
+			`SELECT EXISTS (
+            SELECT 1 FROM pembayaran WHERE order_id = $1
+        )`,
+			pembayaran.OrderID,
+		).Scan(&exists)
+
+		if err != nil {
+			return err
+		}
+
+		if !exists {
+			return ErrRecordNotFound
+		}
+
+		// Pembayaran sudah settlement, notifikasi lama diabaikan.
+		return nil
 	}
 
 	return nil

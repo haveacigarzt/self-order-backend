@@ -15,6 +15,7 @@ var (
 // Create a Models struct which wraps the MovieModel. We'll add other models to this,
 // like a UserModel and PermissionModel, as our build progresses.
 type Models struct {
+	DB          *sql.DB
 	Produk      ProdukModel
 	GrupProduk  GrupProdukModel
 	Users       UserModel       // Add a new Users field.
@@ -29,6 +30,7 @@ type Models struct {
 // the initialized MovieModel.
 func NewModels(db *sql.DB) Models {
 	return Models{
+		DB:          db,
 		Produk:      ProdukModel{DB: db},
 		GrupProduk:  GrupProdukModel{DB: db},
 		Users:       UserModel{DB: db},       // Initialize a new UserModel instance.

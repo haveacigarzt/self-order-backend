@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -46,7 +47,7 @@ type PesananProduk struct {
 type PesananProdukInput struct {
 	ProdukID *int64  `json:"produk_id"`
 	Catatan  *string `json:"catatan"`
-	Quantity *int64  `json:"quantity"`
+	Quantity *int    `json:"quantity"`
 }
 
 func ValidatePesananProduk(v *validator.Validator, input *PesananProdukInput) {
@@ -90,13 +91,14 @@ func ValidatePesananPembayaran(v *validator.Validator, input *PesananPembayaranI
 type PembayaranResponse struct {
 	Token       string `json:"token"`
 	RedirectURL string `json:"redirect_url"`
+	PesananID   int64  `json:"pesanan_id"`
 }
 
 type PesananModel struct {
 	DB *sql.DB
 }
 
-func (m PesananModel) GetPesananProdukByIDTransaksi(token string) (*[]PesananProduk, error) {
+func (m PesananModel) GetPesananProdukByIDTransaksi(token string, nomorMeja int) (*[]PesananProduk, error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -105,11 +107,12 @@ func (m PesananModel) GetPesananProdukByIDTransaksi(token string) (*[]PesananPro
 		SELECT id
 		FROM pesanan
 		WHERE id_transaksi = $1
+		AND no_meja = $2
 	`
 
 	var pesanan Pesanan
 
-	err := m.DB.QueryRowContext(ctx, query, token).Scan(
+	err := m.DB.QueryRowContext(ctx, query, token, nomorMeja).Scan(
 		&pesanan.ID,
 	)
 
@@ -229,12 +232,260 @@ func (m PesananModel) GetPesananProdukByIDTransaksi(token string) (*[]PesananPro
 	return &pesananProduk, nil
 }
 
+func (m PesananModel) GetPesananProdukByIDTransaksiPending(token string, nomorMeja int) (*[]PesananProduk, error) {
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT id
+		FROM pesanan
+		WHERE id_transaksi LIKE $1 || '-%'
+		AND status = 'pending_payment'
+		AND no_meja = $2
+	`
+
+	var pesanan Pesanan
+
+	err := m.DB.QueryRowContext(ctx, query, token, nomorMeja).Scan(
+		&pesanan.ID,
+	)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return &[]PesananProduk{}, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	query = `
+    SELECT
+        pp.id,
+        pp.pesanan_id,
+        pp.produk_id,
+        pp.qty,
+        pp.catatan,
+        pp.harga_saat_pesan,
+        pp.subtotal,
+        p.nama,
+        p.slug,
+        p.deskripsi,
+        p.stok,
+        p.harga,
+        p.version,
+        p.grup_id,
+        COALESCE(
+				(
+						SELECT jsonb_agg(
+								jsonb_build_object(
+										'id', pr.id,
+										'nama', pr.nama,
+										'slug', pr.slug,
+										'deskripsi', pr.deskripsi,
+										'stok', pr.stok,
+										'harga', pr.harga,
+										'version', pr.version,
+										'grup_id', pr.grup_id
+								)
+								ORDER BY pr.id
+						)
+						FROM produk_terkait pt
+						JOIN produk pr ON pr.id = pt.produk_id_b
+						WHERE pt.produk_id_a = pp.produk_id
+
+						-- Tidak menampilkan produk yang sudah ada di keranjang
+						AND NOT EXISTS (
+								SELECT 1
+								FROM pesanan_produk pp2
+								WHERE pp2.pesanan_id = pp.pesanan_id
+									AND pp2.produk_id = pr.id
+						)
+
+						-- Tidak menampilkan rekomendasi yang sudah muncul sebelumnya
+						AND NOT EXISTS (
+								SELECT 1
+								FROM pesanan_produk pp3
+								JOIN produk_terkait pt3
+										ON pt3.produk_id_a = pp3.produk_id
+								WHERE pp3.pesanan_id = pp.pesanan_id
+									AND pt3.produk_id_b = pr.id
+									AND pp3.id < pp.id
+						)
+				),
+				'[]'::jsonb
+		) AS produk_terkait
+    FROM pesanan_produk pp
+    JOIN produk p ON p.id = pp.produk_id
+    WHERE pp.pesanan_id = $1
+	`
+
+	rows, err := m.DB.QueryContext(ctx, query, pesanan.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	pesananProduk := make([]PesananProduk, 0)
+
+	for rows.Next() {
+		var produk PesananProduk
+		var produkTerkaitJSON []byte
+
+		err := rows.Scan(
+			&produk.ID,
+			&produk.PesananID,
+			&produk.Produk.ID,
+			&produk.Produk.Qty,
+			&produk.Produk.Catatan,
+			&produk.HargaSaatPesan,
+			&produk.Subtotal,
+			&produk.Produk.Nama,
+			&produk.Produk.Slug,
+			&produk.Produk.Deskripsi,
+			&produk.Produk.Stok,
+			&produk.Produk.Harga,
+			&produk.Produk.Version,
+			&produk.Produk.GrupID,
+			&produkTerkaitJSON,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		if err := json.Unmarshal(produkTerkaitJSON, &produk.ProdukTerkait); err != nil {
+			return nil, err
+		}
+
+		pesananProduk = append(pesananProduk, produk)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return &pesananProduk, nil
+}
+
+func (m PesananModel) GetPesananProdukByPesananID(pesananID int64) (*[]PesananProduk, error) {
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+    SELECT
+        pp.id,
+        pp.pesanan_id,
+        pp.produk_id,
+        pp.qty,
+        pp.catatan,
+        pp.harga_saat_pesan,
+        pp.subtotal,
+        p.nama,
+        p.slug,
+        p.deskripsi,
+        p.stok,
+        p.harga,
+        p.version,
+        p.grup_id,
+        COALESCE(
+				(
+						SELECT jsonb_agg(
+								jsonb_build_object(
+										'id', pr.id,
+										'nama', pr.nama,
+										'slug', pr.slug,
+										'deskripsi', pr.deskripsi,
+										'stok', pr.stok,
+										'harga', pr.harga,
+										'version', pr.version,
+										'grup_id', pr.grup_id
+								)
+								ORDER BY pr.id
+						)
+						FROM produk_terkait pt
+						JOIN produk pr ON pr.id = pt.produk_id_b
+						WHERE pt.produk_id_a = pp.produk_id
+
+						-- Tidak menampilkan produk yang sudah ada di keranjang
+						AND NOT EXISTS (
+								SELECT 1
+								FROM pesanan_produk pp2
+								WHERE pp2.pesanan_id = pp.pesanan_id
+									AND pp2.produk_id = pr.id
+						)
+
+						-- Tidak menampilkan rekomendasi yang sudah muncul sebelumnya
+						AND NOT EXISTS (
+								SELECT 1
+								FROM pesanan_produk pp3
+								JOIN produk_terkait pt3
+										ON pt3.produk_id_a = pp3.produk_id
+								WHERE pp3.pesanan_id = pp.pesanan_id
+									AND pt3.produk_id_b = pr.id
+									AND pp3.id < pp.id
+						)
+				),
+				'[]'::jsonb
+		) AS produk_terkait
+    FROM pesanan_produk pp
+    JOIN produk p ON p.id = pp.produk_id
+    WHERE pp.pesanan_id = $1
+	`
+
+	rows, err := m.DB.QueryContext(ctx, query, pesananID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	pesananProduk := make([]PesananProduk, 0)
+
+	for rows.Next() {
+		var produk PesananProduk
+		var produkTerkaitJSON []byte
+
+		err := rows.Scan(
+			&produk.ID,
+			&produk.PesananID,
+			&produk.Produk.ID,
+			&produk.Produk.Qty,
+			&produk.Produk.Catatan,
+			&produk.HargaSaatPesan,
+			&produk.Subtotal,
+			&produk.Produk.Nama,
+			&produk.Produk.Slug,
+			&produk.Produk.Deskripsi,
+			&produk.Produk.Stok,
+			&produk.Produk.Harga,
+			&produk.Produk.Version,
+			&produk.Produk.GrupID,
+			&produkTerkaitJSON,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		if err := json.Unmarshal(produkTerkaitJSON, &produk.ProdukTerkait); err != nil {
+			return nil, err
+		}
+
+		pesananProduk = append(pesananProduk, produk)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return &pesananProduk, nil
+}
+
 func (m PesananModel) GetPesananByIDTransaksi(token string) (*Pesanan, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
 	query := `
-		SELECT id, total_amount
+		SELECT id, total_amount, status
 		FROM pesanan
 		WHERE id_transaksi = $1
 	`
@@ -244,6 +495,7 @@ func (m PesananModel) GetPesananByIDTransaksi(token string) (*Pesanan, error) {
 	err := m.DB.QueryRowContext(ctx, query, token).Scan(
 		&pesanan.ID,
 		&pesanan.TotalAmount,
+		&pesanan.Status,
 	)
 
 	if err != nil {
@@ -253,6 +505,80 @@ func (m PesananModel) GetPesananByIDTransaksi(token string) (*Pesanan, error) {
 		default:
 			return nil, err
 		}
+	}
+
+	return &pesanan, nil
+}
+
+func (m PesananModel) GetPesananByID(id int64, token string) (*Pesanan, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT id, total_amount, status
+		FROM pesanan
+		WHERE id = $1
+		AND id_transaksi LIKE $2 || '-%'
+		AND status != 'pending_payment'
+	`
+
+	// fmt.Println("ID:", id)
+	// fmt.Println("TOKEN:", token)
+
+	// fmt.Printf("Query: %s\n", query)
+
+	var pesanan Pesanan
+
+	err := m.DB.QueryRowContext(ctx, query, id, token).Scan(
+		&pesanan.ID,
+		&pesanan.TotalAmount,
+		&pesanan.Status,
+	)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return nil, ErrRecordNotFound
+		default:
+			return nil, err
+		}
+	}
+
+	return &pesanan, nil
+}
+
+func (m PesananModel) ListPesananByIDTransaksi(token string) (*[]Pesanan, error) {
+	query := `
+        SELECT *
+        FROM pesanan
+        WHERE id_transaksi LIKE $1 || '-%'
+        ORDER BY created_at DESC
+    `
+
+	rows, err := m.DB.Query(query, token)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	pesanan := []Pesanan{}
+
+	for rows.Next() {
+		var p Pesanan
+
+		// Sesuaikan dengan seluruh kolom tabel pesanan.
+		err := rows.Scan(
+		// ...
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		pesanan = append(pesanan, p)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return &pesanan, nil
@@ -290,4 +616,215 @@ func (m PesananModel) DeletePesananProduk(produkId int64, pesananId int64) error
 	}
 	return nil
 
+}
+
+func (m PesananModel) Update(ctx context.Context, tx *sql.Tx, pesananId int64, status string) error {
+	query := `
+        UPDATE pesanan
+        SET status = $1
+        WHERE id = $2
+    `
+
+	result, err := tx.ExecContext(ctx, query, status, pesananId)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return ErrRecordNotFound
+	}
+
+	return nil
+}
+
+func (m PesananModel) GetPesananByIDTransaksiPending(token string) (*Pesanan, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT id, total_amount, status
+		FROM pesanan
+		WHERE id_transaksi LIKE $1 || '-%'
+		AND status = 'pending_payment'
+	`
+
+	var pesanan Pesanan
+
+	err := m.DB.QueryRowContext(ctx, query, token).Scan(
+		&pesanan.ID,
+		&pesanan.TotalAmount,
+		&pesanan.Status,
+	)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return nil, ErrRecordNotFound
+		default:
+			return nil, err
+		}
+	}
+
+	return &pesanan, nil
+}
+
+func (m PesananModel) InsertTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	nomorMeja int,
+	idTransaksi string,
+) (int64, error) {
+	var pesananID int64
+
+	query := `
+        INSERT INTO pesanan (no_meja, id_transaksi)
+        VALUES ($1, $2)
+        RETURNING id
+    `
+
+	err := tx.QueryRowContext(
+		ctx,
+		query,
+		nomorMeja,
+		idTransaksi,
+	).Scan(&pesananID)
+
+	if err != nil {
+		return 0, err
+	}
+
+	return pesananID, nil
+}
+
+func (m PesananModel) GetByIDTransaksiForUpdateTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	idTransaksi string,
+) (int64, string, error) {
+	var pesananID int64
+	var status string
+
+	query := `
+        SELECT pesanan_id, status
+        FROM pesanan
+        WHERE id_transaksi = $1
+        FOR UPDATE
+    `
+
+	err := tx.QueryRowContext(
+		ctx,
+		query,
+		idTransaksi,
+	).Scan(&pesananID, &status)
+
+	if err != nil {
+		return 0, "", err
+	}
+
+	return pesananID, status, nil
+}
+
+func (m PesananModel) InsertStatusTimelineTX(
+	ctx context.Context,
+	tx *sql.Tx,
+	pesananID int64,
+	status string,
+) error {
+	query := `
+        INSERT INTO status_timeline (pesanan_id, status)
+        VALUES ($1, $2)
+    `
+
+	_, err := tx.ExecContext(
+		ctx,
+		query,
+		pesananID,
+		status,
+	)
+
+	return err
+}
+
+func (m PesananModel) InsertOrUpdatePesananProdukTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	pesananID int64,
+	produkID int64,
+	quantity int,
+	catatan string,
+) (int64, error) {
+	var detailID int64
+
+	query := `
+        INSERT INTO pesanan_produk (
+            pesanan_id,
+            produk_id,
+            qty,
+            catatan,
+            harga_saat_pesan
+        )
+        SELECT
+            $1,
+            p.id,
+            $3,
+            $4,
+            p.harga
+        FROM produk p
+        WHERE p.id = $2
+
+        ON CONFLICT (pesanan_id, produk_id)
+        DO UPDATE SET
+            qty = EXCLUDED.qty,
+            catatan = EXCLUDED.catatan
+        RETURNING id
+    `
+
+	err := tx.QueryRowContext(
+		ctx,
+		query,
+		pesananID,
+		produkID,
+		quantity,
+		catatan,
+	).Scan(&detailID)
+
+	if err != nil {
+		fmt.Printf("ERROR INSERT PESANAN PRODUK: %v\n", err)
+		fmt.Printf("pesananID: %d\n", pesananID)
+		fmt.Printf("produkID: %d\n", produkID)
+		fmt.Printf("quantity: %d\n", quantity)
+		fmt.Printf("catatan: %s\n", catatan)
+
+		return 0, err
+	}
+
+	fmt.Printf("Detail ID: %d\n", detailID)
+
+	return detailID, nil
+}
+
+func (m PesananModel) UpdateTotalAmountTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	pesananID int64,
+) error {
+	query := `
+        UPDATE pesanan
+        SET
+            total_amount = COALESCE((
+                SELECT SUM(subtotal)
+                FROM pesanan_produk
+                WHERE pesanan_id = $1
+            ), 0),
+            updated_at = NOW()
+        WHERE id = $1
+    `
+
+	_, err := tx.ExecContext(ctx, query, pesananID)
+	return err
 }

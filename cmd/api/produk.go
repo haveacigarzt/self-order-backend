@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/justinas/nosurf"
@@ -329,10 +330,14 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 
 	cookie, err := r.Cookie("transaction_id")
 	if err == nil && cookie.Value != "" {
-		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksi(cookie.Value)
+		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksiPending(strconv.Itoa(nomorMeja)+"-"+cookie.Value, nomorMeja)
 		if err != nil {
-			app.serverErrorResponse(w, r, err)
-			return
+			if errors.Is(err, data.ErrRecordNotFound) {
+				pesananProduk = &[]data.PesananProduk{}
+			} else {
+				app.serverErrorResponse(w, r, err)
+				return
+			}
 		}
 		for i := range *pesananProduk {
 			item := &(*pesananProduk)[i]
@@ -644,9 +649,13 @@ func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) 
 
 	cookie, err := r.Cookie("transaction_id")
 	if err == nil && cookie.Value != "" {
-		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksi(cookie.Value)
+		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksiPending(strconv.Itoa(nomorMeja)+"-"+cookie.Value, nomorMeja)
 		if err != nil {
 			app.serverErrorResponse(w, r, err)
+			return
+		}
+		if pesananProduk == nil || len(*pesananProduk) == 0 {
+			app.badRequestResponse(w, r, errors.New("keranjang masih kosong"))
 			return
 		}
 		for i := range *pesananProduk {

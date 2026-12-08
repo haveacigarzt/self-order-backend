@@ -41,12 +41,13 @@ pembayaran.addEventListener("submit", async (e) => {
       throw new Error(result.error || "Gagal menambahkan pembayaran");
     }
 
-    // console.log("Token:", result.snap.token);
-    // console.log("Redirect URL:", result.snap.redirect_url);
+    console.log("Token:", result.snap.token);
+    console.log("Redirect URL:", result.snap.redirect_url);
+    console.log("Pesanan ID:", result.snap.pesanan_id);
     window.snap.pay(result.snap.token, {
       onSuccess: function (result) {
         /* You may add your own implementation here */
-        alert("payment success!");
+        window.location.href = `/meja/${noMeja}/pesanan/${result.snap.pesanan_id}`;
         console.log(result);
       },
       onPending: function (result) {
