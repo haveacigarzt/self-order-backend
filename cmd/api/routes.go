@@ -36,6 +36,7 @@ func (app *application) routes() http.Handler {
 	router.HandlerFunc(http.MethodGet, "/meja/:nomor_meja/cart", app.showCartHandler)
 	router.HandlerFunc(http.MethodGet, "/meja/:nomor_meja/pembayaran", app.showPembayaranHandler)
 	router.HandlerFunc(http.MethodPost, "/meja/:nomor_meja/pembayaran", app.createPembayaranHandler)
+	router.HandlerFunc(http.MethodGet, "/meja/:nomor_meja/pesanan", app.listPesananHandler)
 	router.HandlerFunc(http.MethodGet, "/meja/:nomor_meja/pesanan/:id", app.showPesananHandler)
 
 	router.HandlerFunc(http.MethodPost, "/webhook/midtrans", app.midtransNotificationHandler)

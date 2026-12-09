@@ -515,7 +515,7 @@ func (m PesananModel) GetPesananByID(id int64, token string) (*Pesanan, error) {
 	defer cancel()
 
 	query := `
-		SELECT id, total_amount, status
+		SELECT id, total_amount, status, nama_pemesan
 		FROM pesanan
 		WHERE id = $1
 		AND id_transaksi LIKE $2 || '-%'
@@ -533,6 +533,7 @@ func (m PesananModel) GetPesananByID(id int64, token string) (*Pesanan, error) {
 		&pesanan.ID,
 		&pesanan.TotalAmount,
 		&pesanan.Status,
+		&pesanan.NamaPemesan,
 	)
 
 	if err != nil {
@@ -549,7 +550,7 @@ func (m PesananModel) GetPesananByID(id int64, token string) (*Pesanan, error) {
 
 func (m PesananModel) ListPesananByIDTransaksi(token string) (*[]Pesanan, error) {
 	query := `
-        SELECT *
+        SELECT id, no_meja, status, total_amount, nama_pemesan, created_at, catatan
         FROM pesanan
         WHERE id_transaksi LIKE $1 || '-%'
         ORDER BY created_at DESC
@@ -568,7 +569,7 @@ func (m PesananModel) ListPesananByIDTransaksi(token string) (*[]Pesanan, error)
 
 		// Sesuaikan dengan seluruh kolom tabel pesanan.
 		err := rows.Scan(
-		// ...
+			&p.ID, &p.NoMeja, &p.Status, &p.TotalAmount, &p.NamaPemesan, &p.CreatedAt, &p.Catatan,
 		)
 		if err != nil {
 			return nil, err
@@ -626,6 +627,30 @@ func (m PesananModel) Update(ctx context.Context, tx *sql.Tx, pesananId int64, s
     `
 
 	result, err := tx.ExecContext(ctx, query, status, pesananId)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return ErrRecordNotFound
+	}
+
+	return nil
+}
+
+func (m PesananModel) UpdateKetTx(ctx context.Context, tx *sql.Tx, pesananId int64, nama string, email string) error {
+	query := `
+        UPDATE pesanan
+        SET nama_pemesan = $1, email_pemesan = $2
+        WHERE id = $3
+    `
+
+	result, err := tx.ExecContext(ctx, query, nama, email, pesananId)
 	if err != nil {
 		return err
 	}

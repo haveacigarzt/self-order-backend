@@ -457,9 +457,36 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 		PaymentDetails:    json.RawMessage(`{}`),
 	}
 
-	insertErr := app.models.Pembayaran.Insert(pembayaran)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	tx, txErr := app.models.DB.BeginTx(ctx, nil)
+	if txErr != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+
+	insertErr := app.models.Pembayaran.InsertTx(ctx, tx, pembayaran)
 	if insertErr != nil {
 		app.serverErrorResponse(w, r, insertErr)
+		return
+	}
+
+	updateErr := app.models.Pesanan.UpdateKetTx(
+		ctx, tx,
+		pesanan.ID,
+		input.NamaPemesan,
+		*input.EmailPemesan,
+	)
+
+	if updateErr != nil {
+		app.serverErrorResponse(w, r, updateErr)
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		app.serverErrorResponse(w, r, err)
 		return
 	}
 
@@ -481,7 +508,7 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 }
 
 func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *http.Request) {
-	fmt.Println("midtrans weeeebhook")
+	// fmt.Println("midtrans weeeebhook")
 	// 1. Initialize empty map
 	var notificationPayload map[string]interface{}
 
@@ -657,6 +684,17 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 			app.serverErrorResponse(w, r, updateErr)
 			return
 		}
+
+		insertTimelineErr := app.models.Pesanan.InsertStatusTimelineTX(
+			ctx,
+			tx,
+			pembayaran.PesananID,
+			"paid",
+		)
+		if insertTimelineErr != nil {
+			app.serverErrorResponse(w, r, insertTimelineErr)
+			return
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -664,7 +702,7 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		return
 	}
 
-	fmt.Printf("%+v\n", pembayaran)
+	// fmt.Printf("%+v\n", pembayaran)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte("ok"))
@@ -798,15 +836,65 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 		"CSRFToken":     nosurf.Token(r),
 	}
 
-	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
-	// if err != nil {
-	// 	log.Println(err)
-	// 	return
-	// }
+	result, err := json.MarshalIndent(pesananProduk, "", "  ")
+	if err != nil {
+		log.Println(err)
+		return
+	}
 
-	// fmt.Println(string(result))
+	fmt.Println(string(result))
 
 	templateName := "pesanan"
+
+	err = app.render(w, r, http.StatusOK, templateName, viewData)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+}
+
+func (app *application) listPesananHandler(w http.ResponseWriter, r *http.Request) {
+	nomorMeja, err := app.readNomorMeja(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	// Ambil pesanan
+
+	cookie, err := r.Cookie("transaction_id")
+	if err != nil {
+		app.badRequestResponse(w, r, err)
+		return
+	}
+
+	if cookie.Value == "" {
+		app.badRequestResponse(w, r, errors.New("transaction_id cookie is empty"))
+		return
+	}
+	token := cookie.Value
+	idTransaksi := strconv.Itoa(nomorMeja) + "-" + token
+	pesanan, err := app.models.Pesanan.ListPesananByIDTransaksi(idTransaksi)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	viewData := map[string]any{
+		"Pesanan":   pesanan,
+		"NomorMeja": nomorMeja,
+		"CSRFToken": nosurf.Token(r),
+	}
+
+	result, err := json.MarshalIndent(pesanan, "", "  ")
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	fmt.Println(string(result))
+
+	templateName := "pesanan-list"
 
 	err = app.render(w, r, http.StatusOK, templateName, viewData)
 	if err != nil {

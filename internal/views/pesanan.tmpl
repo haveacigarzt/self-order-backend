@@ -249,7 +249,7 @@
                   <div class="flex-9">
                     <div class="truncate">{{ .Produk.Nama }}</div>
                     <div class="text-sm font-light">
-                      <span data-harga="{{ .HargaSaatPesan }}></span> &times;
+                      <span data-harga="{{ .HargaSaatPesan }}"></span> &times;
                       {{ .Produk.Qty }}
                     </div>
                     <div class="text-sm italic font-light">
@@ -287,5 +287,7 @@
       </div>
     </main>
   </body>
+  <script src="/static/js/pesanan.js">
+  </script>
 </html>
 {{ end }}

@@ -13,7 +13,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function closeCart() {
-  console.log("closing cart");
   window.location.href = `/meja/${noMeja}`;
 }
 

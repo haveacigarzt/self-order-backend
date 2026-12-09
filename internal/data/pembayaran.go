@@ -103,6 +103,59 @@ func (m PembayaranModel) Insert(pembayaran *Pembayaran) error {
 	)
 }
 
+func (m PembayaranModel) InsertTx(ctx context.Context, tx *sql.Tx, pembayaran *Pembayaran) error {
+	query := `
+		INSERT INTO pembayaran (
+			pesanan_id,
+			order_id,
+			transaction_id,
+			payment_type,
+			transaction_status,
+			fraud_status,
+			gross_amount,
+			status_code,
+			status_message,
+			transaction_time,
+			settlement_time,
+			expiry_time,
+			payment_details
+		)
+		VALUES (
+			$1, $2, $3, $4, $5, $6, $7,
+			$8, $9, $10, $11, $12, $13
+		)
+		RETURNING id, created_at, updated_at
+	`
+
+	if len(pembayaran.PaymentDetails) == 0 {
+		pembayaran.PaymentDetails = json.RawMessage(`{}`)
+	} else if !json.Valid(pembayaran.PaymentDetails) {
+		return errors.New("invalid payment details JSON")
+	}
+
+	args := []any{
+		pembayaran.PesananID,
+		pembayaran.OrderID,
+		pembayaran.TransactionID,
+		pembayaran.PaymentType,
+		pembayaran.TransactionStatus,
+		pembayaran.FraudStatus,
+		pembayaran.GrossAmount,
+		pembayaran.StatusCode,
+		pembayaran.StatusMessage,
+		pembayaran.TransactionTime,
+		pembayaran.SettlementTime,
+		pembayaran.ExpiryTime,
+		pembayaran.PaymentDetails,
+	}
+
+	return tx.QueryRowContext(ctx, query, args...).Scan(
+		&pembayaran.ID,
+		&pembayaran.CreatedAt,
+		&pembayaran.UpdatedAt,
+	)
+}
+
 func (m PembayaranModel) GetByOrderID(orderId string) (*Pembayaran, error) {
 	query := `
         SELECT
