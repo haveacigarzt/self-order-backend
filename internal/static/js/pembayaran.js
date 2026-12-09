@@ -44,11 +44,14 @@ pembayaran.addEventListener("submit", async (e) => {
     console.log("Token:", result.snap.token);
     console.log("Redirect URL:", result.snap.redirect_url);
     console.log("Pesanan ID:", result.snap.pesanan_id);
+    const pesananID = result.snap.pesanan_id;
+
     window.snap.pay(result.snap.token, {
       onSuccess: function (result) {
         /* You may add your own implementation here */
-        window.location.href = `/meja/${noMeja}/pesanan/${result.snap.pesanan_id}`;
-        console.log(result);
+        console.log("Pembayaran berhasil:", result);
+
+        window.location.href = `/meja/${noMeja}/pesanan/${pesananID}`;
       },
       onPending: function (result) {
         /* You may add your own implementation here */

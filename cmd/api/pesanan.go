@@ -761,6 +761,10 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 		app.badRequestResponse(w, r, errors.New("transaction  pending on payment"))
 		return
 	}
+	// pesanan.Status = "paid"
+	pesanan.Status = "cooking"
+	// pesanan.Status = "served"
+	// pesanan.Status = "confirmed"
 
 	pesananProduk, err := app.models.Pesanan.GetPesananProdukByPesananID(pesanan.ID)
 	if err != nil {
@@ -786,6 +790,7 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 	}
 
 	viewData := map[string]any{
+		"Pesanan":       pesanan,
 		"NomorMeja":     nomorMeja,
 		"PesananProduk": pesananProduk,
 		"Total":         formatRupiah(total),

@@ -74,9 +74,9 @@
               <div class="font-bold">Ordered items ({{ .TotalQty }})</div>
               <button id="add_item_cart" class="px-2 py-0.5 rounded text-sm shadow bg-primary">+ Add item</button>
             </div>
-            <div class="border border-b-0 border-gray-300 rounded">
+            <div class="border border-gray-300 rounded-lg">
               {{ range.PesananProduk }}
-                <div class="p-3 border-b border-gray-300">
+                <div class="p-3 border-b border-gray-300 last:border-b-0">
                   <div class="flex justify-between gap-3">
                     <div class="truncate">{{ .Produk.Nama }}</div>
                     <button class="px-2 py-0.5 rounded border border-primary text-sm edit-button" data-produk="{{ .Produk | toJSON}}">Edit</button>

@@ -3,6 +3,7 @@
 :root {
   --color-primary: rgb(35, 187, 48);
   --color-secondary: rgba(35, 187, 48, 0.1);
+  --color-tertiary: #15803d;
 }
 
 .bg-primary {
@@ -14,8 +15,20 @@
   background-color: var(--color-secondary);
 }
 
+.bg-tertiary {
+  background-color: var(--color-tertiary);
+}
+
 .border-primary {
   border: 1px solid var(--color-primary);
+}
+
+.border-primary-bold {
+  border-bottom: 4px solid var(--color-tertiary);
+}
+
+.border-r-primary {
+  border-right: 1px solid var(--color-primary);
 }
 
 .text-primary {

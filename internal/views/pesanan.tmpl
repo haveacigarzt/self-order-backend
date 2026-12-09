@@ -3,307 +3,289 @@
 <html lang="id" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{.CSRFToken}}">
-    <meta name="nomor-meja" content="{{.NomorMeja}}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="{{.CSRFToken}}" />
+    <meta name="nomor-meja" content="{{.NomorMeja}}" />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
-    
-    <link rel="stylesheet" href="/static/css/custom.css">
+
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css"
+      integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg=="
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+
+    <link rel="stylesheet" href="/static/css/custom.css" />
     <title>Pesanan</title>
   </head>
   <body class="min-h-screen">
     <main class="mx-auto max-w-125 min-w-0 bg-white">
-      <div
-          class="flex flex-col gap-3 py-4 max-h-screen overflow-y-auto"
-      >
+      <div class="flex flex-col gap-3 py-4 max-h-screen overflow-y-auto">
         <div class="flex flex-col gap-3 mb-30">
           <!-- Header -->
           <div class="px-4 flex items-center">
             <button
-            id="close_cart"
-            type="button"
-            class="flex me-3 h-9 w-9 items-center justify-center rounded-full
-            bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+              id="close_cart"
+              type="button"
+              class="flex me-3 h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
             >
               <i class="fa-solid fa-arrow-left"></i>
             </button>
             <h2 class="text-lg font-semibold">Status pesanan</h2>
           </div>
           <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
+          <!-- Main -->
           <div class="px-4">
-            <div class="px-2">
-              <div class="flex gap-3">
-                <div class="shrink-0">
+            <div class="flex p-2 rounded-lg bg-gray-50 border border-gray-300 mb-4">
+              <div class="border-r-primary pe-3 flex">
+                <div class="flex-1 my-auto">
+                  <i class="fa-solid fa-chair text-2xl me-2"></i>
+                </div>
+                <div>
+                  <small>No. Meja</small>
+                  <h2 class="font-semibold -mt-1">{{.NomorMeja}}</h2>
+                </div>
+              </div>
+              <div class="ps-3 flex">
+                <div class="my-auto">
+                  <i class="fa-solid fa-user text-2xl me-2"></i>
+                </div>
+                <div class="">
+                  <small>Nama Pemesan</small>
+                  <h2 class="font-semibold -mt-1">{{.Pesanan.NamaPemesan}}</h2>
+                </div>
+              </div>
+            </div>
+            <!-- Paid -->
+            <div class="flex items-start">
+              <div class="relative shrink-0 flex flex-col items-center z-10">
+                <div
+                  class="{{if eq .Pesanan.Status "paid"}} bg-blue-200 {{else}} bg-gray-100 {{end}} rounded-full p-2"
+                >
                   <div class="bg-blue-400 rounded-full p-3">
                     <img
                       src="/static/img/input.png"
                       alt=""
                       class="w-8 h-8 object-contain"
-                    >
+                    />
                   </div>
                 </div>
-  
-                <div class="flex-1">
-                  <p class="font-semibold">Pesanan Diterima</p>
-                  <p class="text-sm text-gray-500">
-                    08 Des 2026 • 14:55
-                  </p>
-                  <p class="text-sm text-gray-500">
-                    Pembayaran berhasil. Pesanan Anda telah kami terima.
-                  </p>
-                </div>
+
+                {{ if eq .Pesanan.Status "paid"}}
+                <div class="w-0.5 h-8.5 bg-gray-400 -mt-2"></div>
+                {{ else }}
+                <div class="w-0.5 h-8.5 bg-green-500 -mt-2"></div>
+                {{ end }}
               </div>
-              <div class="flex gap-3">
-                <div class="shrink-0">
-                  <div class="bg-yellow-400 rounded-full p-3">
+
+              <div
+                class="{{if eq .Pesanan.Status "paid"}} bg-blue-200 {{else}} bg-gray-100 {{end}} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 shadow -ml-14"
+              >
+                <p class="font-semibold">Pesanan Diterima</p>
+                <p class="text-sm">08 Des 2026 • 14:55</p>
+                <p class="text-sm">
+                  Pembayaran telah kami terima.
+                </p>
+              </div>
+            </div>
+            <!-- Cooking -->
+            <div class="flex items-start">
+              <div class="relative shrink-0 flex flex-col items-center z-10">
+                <div
+                  class="{{if eq .Pesanan.Status "cooking"}}bg-yellow-200 {{end}} {{ if or (eq .Pesanan.Status "served") (eq .Pesanan.Status "confirmed")  }} bg-gray-100 {{end}} rounded-full p-2"
+                >
+                  <div
+                  class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full {{ if eq .Pesanan.Status "paid" }}bg-gray-400{{else}} bg-green-500 {{ end }} z-20"
+                ></div>
+                  <div class="{{ if eq .Pesanan.Status "paid" }}bg-gray-300{{else}} bg-yellow-400 {{end}} rounded-full p-3">
                     <img
-                      src="/static/img/chef.png"
+                      src="{{ if eq .Pesanan.Status "paid" }}/static/img/chef-muted.png{{else}}/static/img/chef.png{{end}}"
                       alt=""
                       class="w-8 h-8 object-contain"
-                    >
+                    />
                   </div>
                 </div>
-  
-                <div class="flex-1">
+                {{ if or (eq .Pesanan.Status "served") (eq .Pesanan.Status "confirmed")  }}
+                <div class="w-0.5 h-8.5 bg-green-500 -mt-2"></div>
+                {{ else }}
+                <div class="w-0.5 h-8.5 bg-gray-400 -mt-2"></div>
+                {{ end }}
+              </div>
+
+              <div
+                class="{{if eq .Pesanan.Status "cooking"}}bg-yellow-200 shadow{{end}} {{ if or (eq .Pesanan.Status "served") (eq .Pesanan.Status "confirmed")  }} bg-gray-100 shadow {{end}} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 -ml-14"
+              >
+                {{ if eq .Pesanan.Status "paid" }}
+                  <p class="font-semibold text-gray-500">Sedang Disiapkan</p>
+                  <p class="text-sm text-gray-500">	Menunggu pesanan mulai disiapkan.</p>
+                {{ else }}
                   <p class="font-semibold">Sedang Disiapkan</p>
-                  <p class="text-sm text-gray-500">
-                    08 Des 2026 • 14:55
-                  </p>
-                  <p class="text-sm text-gray-500">
+                  <p class="text-sm">08 Des 2026 • 14:55</p>
+                  <p class="text-sm">
                     Pesanan sedang dipersiapkan oleh tim kami.
                   </p>
-                </div>
+                {{ end }}
+                
               </div>
-              <!-- Status aktif -->
-              <div class="flex gap-3">
-                <div class="relative shrink-0 flex flex-col items-center">
-                  <div class="bg-green-400 rounded-full p-3 relative z-10">
+            </div>
+            <!-- Served -->
+            <div class="flex items-start">
+              <div class="relative shrink-0 flex flex-col items-center z-10">
+                <div
+                  class="{{if eq .Pesanan.Status "served"}} bg-violet-200 {{end}} {{ if eq .Pesanan.Status "confirmed"}} bg-gray-100 {{end}} rounded-full p-2"
+                >
+                  <div
+                  class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full {{ if or (eq .Pesanan.Status "served") (eq .Pesanan.Status "confirmed") }} bg-green-500 {{else}} bg-gray-400 {{ end }} z-20"
+                ></div>
+                  <div class="{{ if or (eq .Pesanan.Status "served") (eq .Pesanan.Status "confirmed") }} bg-violet-400 {{else}}bg-gray-300 {{end}} rounded-full p-3">
                     <img
-                      src="/static/img/serving-dish.png"
+                      src="{{ if or (eq .Pesanan.Status "served") (eq .Pesanan.Status "confirmed") }}/static/img/serving-dish.png{{else}}/static/img/serving-dish-muted.png{{end}}"
                       alt=""
                       class="w-8 h-8 object-contain"
-                    >
+                    />
                   </div>
-
-                  <!-- Garis vertikal -->
-                  <div class="w-0.5 h-8 bg-green-500"></div>
-
-                  <!-- Titik di bawah -->
-                  <div class="w-2.5 h-2.5 rounded-full bg-green-500"></div>
                 </div>
-
-                <div class="flex-1 pb-4">
-                  <p class="font-semibold text-green-600">Siap Disajikan</p>
-                  <p class="text-sm text-gray-500">08 Des 2026 • 14:55</p>
-                  <p class="text-sm text-gray-500">
-                    Pesanan akan segera diantar ke meja Anda.
-                  </p>
-                </div>
+                {{ if eq .Pesanan.Status "confirmed"}}
+                <div class="w-0.5 h-8.5 bg-green-500 -mt-2"></div>
+                {{ else }}
+                <div class="w-0.5 h-8.5 bg-gray-400 -mt-2"></div>
+                {{ end }}
               </div>
-
-              <!-- Status berikutnya -->
-              <div class="flex gap-3">
-                <div class="relative shrink-0 flex flex-col items-center">
-                  <div class="bg-gray-200 rounded-full p-3">
+              <div
+                class="{{if eq .Pesanan.Status "served"}} bg-violet-200 shadow {{end}} {{ if eq .Pesanan.Status "confirmed"}} bg-gray-100 shadow{{end}} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 -ml-14"
+              >
+                {{ if or (eq .Pesanan.Status "served") (eq .Pesanan.Status "confirmed") }}
+                <p class="font-semibold">Siap Disajikan</p>
+                <p class="text-sm">08 Des 2026 • 14:55</p>
+                <p class="text-sm">Pesanan akan segera diantar ke meja Anda.</p>
+                {{ else }}
+                <p class="font-semibold text-gray-500">Siap Disajikan</p>
+                <p class="text-sm text-gray-500">Menunggu pesanan selesai disiapkan.</p>
+                {{ end }}
+              </div>
+            </div>
+            <!-- Confirmed -->
+            <div class="flex items-start">
+              <div class="relative shrink-0 flex flex-col items-center z-10">
+                <div
+                  class="{{if eq .Pesanan.Status "confirmed"}}bg-green-200 rounded-full{{end}} p-2"
+                >
+                
+                <div
+                  class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full {{ if eq .Pesanan.Status "confirmed" }}bg-green-500{{else}}bg-gray-400{{ end }} z-20"
+                ></div>
+                  <div
+                    class="{{if eq .Pesanan.Status "confirmed"}}bg-green-400{{else}}bg-gray-300{{end}} rounded-full p-3"
+                  >
                     <img
                       src="/static/img/read.png"
                       alt=""
                       class="w-8 h-8 object-contain"
-                    >
+                    />
                   </div>
                 </div>
-
-                <div class="flex-1">
-                  <p class="font-semibold text-gray-400">Pesanan Selesai</p>
-                  <p class="text-sm text-gray-400">Menunggu konfirmasi</p>
-                </div>
+              </div>
+              <div
+                class="{{if eq .Pesanan.Status "confirmed"}}bg-green-200 shadow{{
+                  end
+                }} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 -ml-14"
+              >
+                {{ if eq .Pesanan.Status "confirmed"}}
+                <p class="font-semibold">Pesanan Selesai</p>
+                <p class="text-sm">08 Des 2026 • 14:55</p>
+                <p class="text-sm">Terima kasih, selamat menikmati!</p>
+                {{ else }}
+                <p class="font-semibold text-gray-500">Pesanan Selesai</p>
+                <p class="text-sm text-gray-500">	Menunggu pesanan siap disajikan.</p>
+                {{ end }}
               </div>
             </div>
-            <div class="px-2">
+            {{ if ne .Pesanan.Status "confirmed" }}
+              <div class="flex p-2 rounded-lg bg-gray-50 border border-gray-300 mt-4">
+                <div class="border-r-primary pe-3 flex flex-1">
+                  <div class="my-auto">
+                    <i class="fa-solid fa-hourglass text-2xl me-2"></i>
+                  </div>
+                  <div class="">
+                    <small>Estimasi Waktu</small>
+                    <h2 class="font-semibold -mt-1"><i class="fa-solid fa-plus-minus"></i> 15 menit lagi</h2>
+                  </div>
+                </div>
+                <div class="ps-3 flex me-2">
+                  <div class="flex-1 my-auto">
+                    <i class="fa-solid fa-list-ol text-2xl me-2"></i>
+                  </div>
+                  <div class="">
+                    <small>No. Antrian</small>
+                    <h2 class="font-semibold -mt-1">{{.NomorMeja}}</h2>
+                  </div>
+                </div>
+              </div>
+            {{ end }}
+            <!-- Orderd items -->
+            <div class="mt-4">
               <div class="mb-3 mt-2">
                 <div class="font-bold">Ordered items ({{ .TotalQty }})</div>
               </div>
-              <div class="border border-b-0 border-gray-300 rounded">
+              <div class="border border-gray-300 rounded-lg">
                 {{ range.PesananProduk }}
-                  <div class="flex gap-3 p-2 border-b border-gray-300">
-                    <div class="flex-2">
-                      {{ if (index .Produk.Gambar 0).FilePath }}
-                        <img
-                            src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
-                            alt=""
-                            class="aspect-square object-cover rounded-lg"
-                        >
-                        {{ else }}
-                        <img
-                            src="/static/img/placeholder.svg"
-                            alt="Placeholder"
-                            class="aspect-square object-cover rounded-lg"
-                        >
-                      {{ end }}
-                    </div>
-                    <div class="flex-9">
-                      <div class="truncate">{{ .Produk.Nama }}</div>
-                      <div class="text-sm font-light">
-                        <span data-harga={{ .HargaSaatPesan }}></span> &times; {{ .Produk.Qty }}
-                      </div>
-                      <div class="text-sm italic font-light">
-                        <i class="fa-regular fa-note-sticky"></i>
-                        {{ if .Produk.Catatan }}
-                            {{ .Produk.Catatan }}
-                        {{ else }}
-                            No notes
-                        {{ end }}
-                      </div>
-                    </div>
-                  </div>
-                {{ end }}
-              </div>
-            </div>
-          </div>
-
-        <div class="fixed bottom-0 inset-x-0 z-50 max-w-125 mx-auto">
-          <div class="flex justify-between gap-3 p-4 bg-gray-100 border-y border-gray-300">
-              <div>
-                <div class="-mb-1">Total</div>
-                <div class="text-2xl">{{.Total}}</div>
-              </div>
-              <div class="my-auto">
-                <a href="/meja/{{.NomorMeja}}/pembayaran">
-                  <button class="bg-primary rounded p-3 shadow">Pembayaran</button>
-                </a>
-              </div>
-          </div>
-          <div class="bg-linear-to-t from-white to-gray-200 h-3"></div>
-        </div>
-      </div>
-      {{template "modal-produk" .}}
-    </main>
-  </body>
-  <script src="/static/js/cart.js">
-  </script>
-</html>
-{{ end }}
-{{define "cart"}}
-<!DOCTYPE html>
-<html lang="id" class="scroll-smooth">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{.CSRFToken}}">
-    <meta name="nomor-meja" content="{{.NomorMeja}}">
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
-    
-    <link rel="stylesheet" href="/static/css/custom.css">
-    <title>Cart</title>
-  </head>
-  <body class="min-h-screen">
-    <main class="mx-auto max-w-125 min-w-0 bg-white">
-      <div
-          class="flex flex-col gap-3 py-4 max-h-screen overflow-y-auto"
-      >
-        <div class="flex flex-col gap-3 mb-30">
-          <!-- Header -->
-          <div class="px-4 flex items-center">
-            <button
-            id="close_cart"
-            type="button"
-            class="flex me-3 h-9 w-9 items-center justify-center rounded-full
-            bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
-            >
-              <i class="fa-solid fa-arrow-left"></i>
-            </button>
-            <h2 class="text-lg font-semibold">Cart</h2>
-          </div>
-          <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
-          <div class="px-4">
-            <div class="font-bold mb-2">
-              Related menu
-            </div>
-            <div class="flex flex-nowrap gap-2 overflow-x-auto pb-2">
-              {{ range.PesananProduk }}
-                {{ range.ProdukTerkait }}
-                  <div class="rounded-lg p-1.5 shadow flex gap-2 max-w-56 shrink-0 edit-button" data-produk="{{ . | toJSON}}">
-                    <div class="flex-4">
-                      {{ if (index .Gambar 0).FilePath }}
-                        <img
-                            src="/static/uploads/{{ (index .Gambar 0).FilePath }}"
-                            alt=""
-                            class="aspect-square object-cover rounded-lg"
-                        >
-                        {{ else }}
-                        <img
-                            src="/static/img/placeholder.svg"
-                            alt="Placeholder"
-                            class="aspect-square object-cover rounded-lg"
-                        >
-                      {{ end }}
-                    </div>
-                    <div class="flex-9 flex flex-col justify-between min-w-0">
-                      <p class="truncate">{{ .Nama }}</p>
-                      <div class="flex justify-between">
-                        <p data-harga={{ .Harga }}></p>
-                        <button class="border border-primary rounded-full size-5 flex items-center justify-center shadow">
-                            <i class="fa-solid fa-plus text-xs text-primary"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                {{ end }}
-              {{ end }}
-            </div>
-          </div>
-          <div class="px-4">
-            <div class="flex justify-between mb-3 mt-2">
-              <div class="font-bold">Ordered items ({{ .TotalQty }})</div>
-              <button id="add_item_cart" class="px-2 py-0.5 rounded text-sm shadow bg-primary">+ Add item</button>
-            </div>
-            <div class="border border-b-0 border-gray-300 rounded">
-              {{ range.PesananProduk }}
-                <div class="p-3 border-b border-gray-300">
-                  <div class="flex justify-between gap-3">
-                    <div class="truncate">{{ .Produk.Nama }}</div>
-                    <button class="px-2 py-0.5 rounded border border-primary text-sm edit-button" data-produk="{{ .Produk | toJSON}}">Edit</button>
-                  </div>
-                  <div class="text-sm font-light">
-                    <span data-harga={{ .HargaSaatPesan }}></span> &times; {{ .Produk.Qty }}
-                  </div>
-                  <div class="text-sm italic font-light">
-                    <i class="fa-regular fa-note-sticky"></i>
-                    {{ if .Produk.Catatan }}
-                        {{ .Produk.Catatan }}
+                <div class="flex gap-3 p-2 border-b border-gray-300 last:border-b-0">
+                  <div class="flex-2">
+                    {{ if (index .Produk.Gambar 0).FilePath }}
+                    <img
+                      src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
+                      alt=""
+                      class="aspect-square object-cover rounded-lg"
+                    />
                     {{ else }}
-                        No notes yet
+                    <img
+                      src="/static/img/placeholder.svg"
+                      alt="Placeholder"
+                      class="aspect-square object-cover rounded-lg"
+                    />
                     {{ end }}
                   </div>
+                  <div class="flex-9">
+                    <div class="truncate">{{ .Produk.Nama }}</div>
+                    <div class="text-sm font-light">
+                      <span data-harga="{{ .HargaSaatPesan }}></span> &times;
+                      {{ .Produk.Qty }}
+                    </div>
+                    <div class="text-sm italic font-light">
+                      <i class="fa-regular fa-note-sticky"></i>
+                      {{ if .Produk.Catatan }}
+                      {{ .Produk.Catatan }}
+                      {{ else }}
+                      No notes
+                      {{ end }}
+                    </div>
+                  </div>
                 </div>
-              {{ end }}
+                {{ end }}
+              </div>
             </div>
           </div>
-        </div>
-
-        <div class="fixed bottom-0 inset-x-0 z-50 max-w-125 mx-auto">
-          <div class="flex justify-between gap-3 p-4 bg-gray-100 border-y border-gray-300">
-              <div>
-                <div class="-mb-1">Total</div>
-                <div class="text-2xl">{{.Total}}</div>
-              </div>
-              <div class="my-auto">
-                <a href="/meja/{{.NomorMeja}}/pembayaran">
-                  <button class="bg-primary rounded p-3 shadow">Pembayaran</button>
-                </a>
-              </div>
+          <!-- Footer -->
+          <div class="fixed bottom-0 inset-x-0 z-50 max-w-125 mx-auto">
+            <div
+              class="p-4 bg-gray-100 border-y border-gray-300"
+            >
+            <button class="w-full bg-primary border-primary-bold rounded-lg p-3 shadow font-semibold">
+              {{ if ne .Pesanan.Status "confirmed" }}
+                <i class="fa-solid fa-arrows-rotate me-1"></i>
+                Perbarui Status
+              {{ else }}
+                <i class="fa-solid fa-download me-1"></i>
+                Simpan Invoice
+              {{ end }}
+            </button>
+            </div>
+            <div class="bg-linear-to-t from-white to-gray-200 h-3"></div>
           </div>
-          <div class="bg-linear-to-t from-white to-gray-200 h-3"></div>
         </div>
       </div>
-      {{template "modal-produk" .}}
     </main>
   </body>
-  <script src="/static/js/cart.js">
-  </script>
 </html>
 {{ end }}
