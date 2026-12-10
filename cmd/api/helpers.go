@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+	"time"
 	"unicode"
 
 	"github.com/julienschmidt/httprouter"
@@ -360,6 +361,22 @@ func formatRupiah(harga decimal.Decimal) string {
 	return negatif + "Rp " + s
 }
 
+func formatTanggal(t time.Time) string {
+	bulan := []string{
+		"Januari", "Februari", "Maret", "April",
+		"Mei", "Juni", "Juli", "Agustus",
+		"September", "Oktober", "November", "Desember",
+	}
+
+	return fmt.Sprintf(
+		"%02d %s %d, %s",
+		t.Day(),
+		bulan[t.Month()-1],
+		t.Year(),
+		t.Format("15:04"),
+	)
+}
+
 func validateImage(file multipart.File, header *multipart.FileHeader) (string, error) {
 	const maxFileSize = 5 << 20 // 5 MB
 
@@ -418,4 +435,9 @@ func buildProdukGambar(gambarList []data.ProdukGambar) []data.ProdukGambar {
 
 func stringPtr(s string) *string {
 	return &s
+}
+
+func hasCSRFCookie(r *http.Request) bool {
+	_, err := r.Cookie("csrf_token")
+	return err == nil
 }

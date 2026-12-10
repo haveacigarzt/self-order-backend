@@ -24,15 +24,17 @@ const (
 )
 
 type Pesanan struct {
-	ID          int64         `json:"id"`
-	NoMeja      string        `json:"no_meja"`
-	Status      PesananStatus `json:"status"`
-	IDTransaksi *string       `json:"id_transaksi"`
-	TotalAmount float64       `json:"total_amount"`
-	NamaPemesan *string       `json:"nama_pemesan"`
-	CreatedAt   time.Time     `json:"created_at"`
-	UpdatedAt   time.Time     `json:"updated_at"`
-	Catatan     *string       `json:"catatan"`
+	ID                   int64         `json:"id"`
+	NoMeja               string        `json:"no_meja"`
+	Status               PesananStatus `json:"status"`
+	IDTransaksi          *string       `json:"id_transaksi"`
+	TotalAmount          float64       `json:"total_amount"`
+	TotalAmountFormatted string        `json:"total_amount_formatted,omitempty"`
+	CreatedAtFormatted   string        `json:"created_at_formatted,omitempty"`
+	NamaPemesan          *string       `json:"nama_pemesan"`
+	CreatedAt            time.Time     `json:"created_at"`
+	UpdatedAt            time.Time     `json:"updated_at"`
+	Catatan              *string       `json:"catatan"`
 }
 
 type PesananProduk struct {
@@ -548,15 +550,16 @@ func (m PesananModel) GetPesananByID(id int64, token string) (*Pesanan, error) {
 	return &pesanan, nil
 }
 
-func (m PesananModel) ListPesananByIDTransaksi(token string) (*[]Pesanan, error) {
+func (m PesananModel) ListPesananByIDTransaksi(token string, statusExclude string) (*[]Pesanan, error) {
 	query := `
         SELECT id, no_meja, status, total_amount, nama_pemesan, created_at, catatan
         FROM pesanan
         WHERE id_transaksi LIKE $1 || '-%'
+				AND status != $2
         ORDER BY created_at DESC
     `
 
-	rows, err := m.DB.Query(query, token)
+	rows, err := m.DB.Query(query, token, statusExclude)
 	if err != nil {
 		return nil, err
 	}

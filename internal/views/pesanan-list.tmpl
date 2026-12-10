@@ -35,9 +35,55 @@
             <h2 class="text-lg font-semibold">Pesanan anda</h2>
           </div>
           <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
-          <div class="px-4">
+          <div class="px-4 flex flex-col gap-5">
             {{ range.Pesanan }}
-              <a href="/meja/{{.NoMeja}}/pesanan/{{.ID}}">/meja/{{.NoMeja}}/pesanan/{{.ID}}</a>
+              <div class="p-3 rounded-lg border border-gray-200 flex flex-col gap-2 shadow">
+                <div class="flex justify-between items-center">
+                  <div>
+                    <p class="font-semibold">Pesanan #{{ .ID }}</p>
+                    <small>Dibuat: {{ .CreatedAtFormatted }}</small>
+                  </div>
+                  <div>
+                    {{ if eq .Status "paid" }}
+                        <div class="py-2 px-4 bg-linear-to-r from-white to-blue-200">
+                          <p>Pesanan Diterima</p>
+                        </div>
+                    {{ else if eq .Status "cooking" }}
+                        <div class="py-2 px-4 bg-linear-to-r from-white to-yellow-200">
+                          <p>Sedang Disiapkan</p>
+                        </div>
+                    {{ else if eq .Status "served" }}
+                        <div class="py-2 px-4 bg-linear-to-r from-white to-violet-200">
+                          <p>Siap Disajikan</p>
+                        </div>
+                    {{ else if eq .Status "confirmed" }}
+                        <div class="py-2 px-4 bg-linear-to-r from-white to-green-200">
+                          <p>Pesanan Selesai</p>
+                        </div>
+                    {{ else }}
+                        <div class="py-2 px-4 bg-linear-to-r from-white to-red-200">
+                          <p>{{ .Status }}</p>
+                        </div>
+                    {{ end }}
+                  </div>
+                </div>
+                <div class="border-b border-gray-300"></div>
+                <div class="flex justify-between items-center">
+                  <div>
+                    <small>Nama Pemesan</small>
+                    <p>{{ .NamaPemesan }}</p>
+                  </div>
+                  <div>
+                    <small>Total Amount</small>
+                    <p>{{ .TotalAmountFormatted }}</p>
+                  </div>
+                  <div>
+                    <a href="/meja/{{.NoMeja}}/pesanan/{{.ID}}">
+                      <button class="py-1 px-3 bg-gray-50 rounded-lg border border-gray-300 shadow font-semibold">Lihat Detail</button>
+                    </a>
+                  </div>
+                </div>
+              </div>
             {{ end }}
           </div>
         </div>

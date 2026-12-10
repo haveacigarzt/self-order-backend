@@ -480,3 +480,38 @@ button_max_image.addEventListener("click", (e) => {
 document
   .getElementById("close_image_carousel")
   .addEventListener("click", closeImageCarousel);
+
+const sidebar = document.getElementById("sidebar");
+const sidebarPanel = document.getElementById("sidebar-panel");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+
+const openSidebarButton = document.getElementById("open-sidebar");
+const closeSidebarButton = document.getElementById("close-sidebar");
+
+function openSidebar() {
+  sidebar.classList.remove("invisible");
+
+  // Beri kesempatan browser menerapkan visibility
+  requestAnimationFrame(() => {
+    sidebarPanel.classList.remove("-translate-x-full");
+    sidebarOverlay.classList.remove("opacity-0");
+  });
+
+  document.body.classList.add("overflow-hidden");
+}
+
+function closeSidebar() {
+  sidebarPanel.classList.add("-translate-x-full");
+  sidebarOverlay.classList.add("opacity-0");
+
+  // Tunggu animasi selesai sebelum menyembunyikan sidebar
+  setTimeout(() => {
+    sidebar.classList.add("invisible");
+  }, 300);
+
+  document.body.classList.remove("overflow-hidden");
+}
+
+openSidebarButton.addEventListener("click", openSidebar);
+closeSidebarButton.addEventListener("click", closeSidebar);
+sidebarOverlay.addEventListener("click", closeSidebar);

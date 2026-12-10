@@ -58,6 +58,13 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 
 	var token string
 	newCookie := false
+	var pesananID int64
+
+	tokenTail, err := generateRandomStringShort()
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
 
 	cookie, err := r.Cookie("transaction_id")
 
@@ -66,14 +73,43 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	var pesananID int64
-
 	if err == nil && cookie.Value != "" {
 		token = cookie.Value
+		fmt.Println(token)
 		pesanan, err := app.models.Pesanan.GetPesananByIDTransaksiPending(strconv.Itoa(nomorMeja) + "-" + token)
 		if err != nil {
-			app.serverErrorResponse(w, r, err)
-			return
+			switch {
+			case errors.Is(err, data.ErrRecordNotFound):
+				// Data pesanan tidak ditemukan.
+				// Misalnya, buat pesanan baru.
+
+				idTransaksi := strconv.Itoa(nomorMeja) + "-" + token + "-" + tokenTail
+
+				pesananID, err = app.models.Pesanan.InsertTx(ctx, tx, nomorMeja, idTransaksi)
+				fmt.Println(pesananID)
+				if err != nil {
+					app.serverErrorResponse(w, r, err)
+					return
+				}
+
+				err = app.models.Pesanan.InsertStatusTimelineTX(
+					ctx,
+					tx,
+					pesananID,
+					"pending_payment",
+				)
+				fmt.Println("2a")
+				if err != nil {
+					app.serverErrorResponse(w, r, err)
+					return
+				}
+
+			default:
+				app.serverErrorResponse(w, r, err)
+				return
+			}
+		} else {
+			pesananID = pesanan.ID
 		}
 
 		result, err := json.MarshalIndent(pesanan, "", "  ")
@@ -82,24 +118,18 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		pesananID = pesanan.ID
-
 		fmt.Println(string(result))
 		//cek jika pesanan ada atau tidak
 
 	} else {
-		fmt.Println("0")
+		fmt.Println("0b")
 		token, err = generateRandomString()
 		newCookie = true
 		if err != nil {
 			app.serverErrorResponse(w, r, err)
 			return
 		}
-		tokenTail, err := generateRandomStringShort()
-		if err != nil {
-			app.serverErrorResponse(w, r, err)
-			return
-		}
+
 		idTransaksi := strconv.Itoa(nomorMeja) + "-" + token + "-" + tokenTail
 
 		pesananID, err = app.models.Pesanan.InsertTx(ctx, tx, nomorMeja, idTransaksi)
@@ -115,7 +145,7 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 			pesananID,
 			"pending_payment",
 		)
-		fmt.Println("2")
+		fmt.Println("1b")
 		if err != nil {
 			app.serverErrorResponse(w, r, err)
 			return
@@ -874,10 +904,16 @@ func (app *application) listPesananHandler(w http.ResponseWriter, r *http.Reques
 	}
 	token := cookie.Value
 	idTransaksi := strconv.Itoa(nomorMeja) + "-" + token
-	pesanan, err := app.models.Pesanan.ListPesananByIDTransaksi(idTransaksi)
+	pesanan, err := app.models.Pesanan.ListPesananByIDTransaksi(idTransaksi, "pending_payment")
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
+	}
+
+	for i := range *pesanan {
+		amount := decimal.NewFromFloat((*pesanan)[i].TotalAmount)
+		(*pesanan)[i].TotalAmountFormatted = formatRupiah(amount)
+		(*pesanan)[i].CreatedAtFormatted = formatTanggal((*pesanan)[i].CreatedAt)
 	}
 
 	viewData := map[string]any{

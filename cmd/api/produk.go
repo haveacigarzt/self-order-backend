@@ -56,6 +56,17 @@ func (app *application) showProdukHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	grupProduk, err := app.models.Produk.GetAllGrupProduk()
+	if err != nil {
+		switch {
+		case errors.Is(err, data.ErrRecordNotFound):
+			app.notFoundResponse(w, r)
+		default:
+			app.serverErrorResponse(w, r, err)
+		}
+		return
+	}
+
 	produk, err := app.models.Produk.Get(slug)
 	if err != nil {
 		switch {
@@ -100,7 +111,9 @@ func (app *application) showProdukHandler(w http.ResponseWriter, r *http.Request
 	}
 
 	viewData := map[string]any{
-		"Produk": produk,
+		"Produk":     produk,
+		"CSRFToken":  nosurf.Token(r),
+		"GrupProduk": grupProduk,
 	}
 
 	result, err := json.MarshalIndent(viewData, "", "  ")
@@ -182,42 +195,58 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	var input struct {
-		Nama      *string `json:"nama"`
-		Deskripsi *string `json:"deskripsi"`
-		GrupID    *int64  `json:"grup_id"`
-		Harga     *uint32 `json:"harga"`
-		Stok      *uint16 `json:"stok"`
-	}
-
-	err = app.readJSON(w, r, &input)
+	err = r.ParseForm()
 	if err != nil {
 		app.badRequestResponse(w, r, err)
 		return
 	}
 
-	if input.Nama != nil {
-		produk.Nama = *input.Nama
-		produk.Slug = app.generateSlug(*input.Nama)
+	var input struct {
+		Nama      string `form:"nama"`
+		Deskripsi string `form:"deskripsi"`
+		GrupID    int64  `form:"grup_id"`
+		Harga     uint32 `form:"harga"`
+		Stok      uint16 `form:"stok"`
 	}
 
-	if input.Deskripsi != nil {
-		produk.Deskripsi = *input.Deskripsi
+	input.Nama = r.FormValue("nama")
+	input.Deskripsi = r.FormValue("deskripsi")
+
+	if value := r.FormValue("grup_id"); value != "" {
+		input.GrupID, err = strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
 	}
 
-	if input.GrupID != nil {
-		produk.GrupID = *input.GrupID
+	if value := r.FormValue("harga"); value != "" {
+		harga, err := strconv.ParseUint(value, 10, 32)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+		input.Harga = uint32(harga)
 	}
 
-	if input.Harga != nil {
-		produk.Harga = *input.Harga
+	if value := r.FormValue("stok"); value != "" {
+		stok, err := strconv.ParseUint(value, 10, 16)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+		input.Stok = uint16(stok)
 	}
 
-	if input.Stok != nil {
-		produk.Stok = *input.Stok
-	}
+	produk.Nama = input.Nama
+	produk.Slug = app.generateSlug(input.Nama)
+	produk.Deskripsi = input.Deskripsi
+	produk.GrupID = input.GrupID
+	produk.Harga = input.Harga
+	produk.Stok = input.Stok
 
 	v := validator.New()
+
 	if data.ValidateProduk(v, produk); !v.Valid() {
 		app.failedValidationResponse(w, r, v.Errors)
 		return
@@ -234,10 +263,12 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	err = app.writeJSON(w, http.StatusOK, envelope{"produk": produk}, nil)
-	if err != nil {
-		app.serverErrorResponse(w, r, err)
-	}
+	http.Redirect(
+		w,
+		r,
+		fmt.Sprintf("/admin/produk/%s", produk.Slug),
+		http.StatusSeeOther,
+	)
 }
 
 func (app *application) deleteProdukHandler(w http.ResponseWriter, r *http.Request) {
@@ -417,6 +448,7 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 }
 
 func (app *application) updateGambarProdukHandler(w http.ResponseWriter, r *http.Request) {
+	fmt.Println("test")
 	idProduk, err := app.readIDParam(r)
 	if err != nil {
 		app.notFoundResponse(w, r)

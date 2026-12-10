@@ -4,6 +4,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{.CSRFToken}}">
+    <meta name="nomor-meja" content="{{.NomorMeja}}">
+
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -12,80 +15,204 @@
     <title>Daftar Produk</title>
   </head>
   <body class="min-h-screen">
-    <header class="mx-auto max-w-125 min-w-0 bg-white px-5 py-3 border-b border-gray-300">
-      <div class="flex items-center">
-        <div class="flex-1 flex justify-start">
-          <div class="text-sm font-bold px-2 py-1 rounded-lg border border-gray-300 bg-white shadow-sm">
-            <i class="fa-solid fa-bars"></i>
-          </div>
-        </div>
-        <div class="flex-3 flex justify-center">
-          <img
-              src="/static/img/logo-white.png"
-              alt="Logo"
-              class="w-40 h-12 object-fill"
-          />
-        </div>
-        <div class="flex-1 flex justify-end">
-          <div class="text-sm font-bold px-2 py-1 rounded-lg border border-gray-300 bg-white shadow-sm">
-            Admin
-          </div>
-        </div>
-      </div>
-    </header>
-    <main class="mx-auto max-w-125 min-w-0 bg-neutral-100 p-5 mb-16">
-      <div class="flex flex-col gap-3">
-        <div>
-          {{.Produk.Nama}}
-        </div>
+    {{ $csrfToken := .CSRFToken }}
+    <main class="mx-auto max-w-125 min-w-0 bg-white">
 
-        <div class="grid grid-cols-2 gap-4 mb-5">
-          {{ $produk := .Produk }}
+      <div class="flex flex-col gap-3 py-4 max-h-screen overflow-y-auto">
+        <div class="px-4 flex items-center">
+          <button
+          id="close_cart"
+          type="button"
+          class="flex me-3 h-9 w-9 items-center justify-center rounded-full
+          bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+          >
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <h2 class="text-lg font-semibold">Edit produk</h2>
+        </div>
+        <div class="bg-linear-to-t from-white to-gray-200 h-2 shrink-0"></div>
+        <div class="px-4">
+          <form
+            action="/admin/produk/{{.Produk.ID}}"
+            method="POST"
+            class="mb-5 px-2 pb-5 border-b border-gray-300"
+          >
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ $csrfToken }}"
+            >
+            <div class="flex flex-col gap-3">
 
-          {{ range .Produk.Gambar }}
-            <div class="flex flex-col gap-2 border rounded p-3">
-              <div class="border rounded">
-                {{ if .FilePath }}
-                  <img
-                    src="/static/uploads/{{ .FilePath }}"
-                    alt="Gambar produk"
-                    class="aspect-square object-cover rounded-lg w-full old-img"
-                  >
-                {{ else }}
-                  <div class="aspect-square flex items-center justify-center bg-gray-100 rounded-lg preview">
-                    <i class="fa-solid fa-image text-3xl text-gray-400"></i>
-                  </div>
-                {{ end }}
+              <!-- Nama Produk -->
+              <div>
+                <label for="nama" class="block  font-medium mb-1.5">
+                  Nama Produk
+                </label>
+                <input
+                  type="text"
+                  id="nama"
+                  name="nama"
+                  value="{{.Produk.Nama}}"
+                  maxlength="100"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  placeholder="Masukkan nama produk"
+                >
               </div>
-              <form
-                action="/admin/produk/{{ $produk.ID }}/gambar/{{ .Urutan }}"
-                method="POST"
-                enctype="multipart/form-data"
+
+              <!-- Grup Produk -->
+              <div>
+                <label for="grup_id" class="block  font-medium mb-1.5">
+                  Grup Produk
+                </label>
+                <select
+                  id="grup_id"
+                  name="grup_id"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary"
+                >
+                  {{range .GrupProduk}}
+                    <option
+                      value="{{.GrupID}}"
+                      {{if eq .GrupID $.Produk.GrupID}}selected{{end}}
+                    >
+                      {{.GrupNama}}
+                    </option>
+                  {{end}}
+                </select>
+              </div>
+
+              <!-- Deskripsi -->
+              <div>
+                <label for="deskripsi" class="block  font-medium mb-1.5">
+                  Deskripsi
+                </label>
+                <textarea
+                  id="deskripsi"
+                  name="deskripsi"
+                  rows="3"
+                  maxlength="255"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary resize-none"
+                  placeholder="Masukkan deskripsi produk"
+                >{{.Produk.Deskripsi}}</textarea>
+              </div>
+
+              <!-- Harga -->
+              <div>
+                <label for="harga" class="block  font-medium mb-1.5">
+                  Harga (Rp)
+                </label>
+                <input
+                  type="number"
+                  id="harga"
+                  name="harga"
+                  value="{{.Produk.Harga}}"
+                  min="0"
+                  max="2000000"
+                  step="1"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary"
+                  placeholder="Contoh: 25000"
+                >
+              </div>
+
+              <!-- Stok -->
+              <div>
+                <label for="stok" class="block  font-medium mb-1.5">
+                  Stok
+                </label>
+                <input
+                  type="number"
+                  id="stok"
+                  name="stok"
+                  value="{{.Produk.Stok}}"
+                  min="0"
+                  max="30000"
+                  step="1"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary"
+                  placeholder="Masukkan stok produk"
+                >
+              </div>
+
+              <!-- Version (Optimistic Locking) -->
+              <input
+                type="hidden"
+                name="version"
+                value="{{.Produk.Version}}"
               >
-                <div class="flex flex-col gap-2">
-                  <label
-                    class="mb-0 text-sm font-medium"
-                    for="gambar_{{ .Urutan }}"
-                  >
-                    {{ if eq .Urutan 1 }}Thumbnail{{ else }}Gambar {{ .Urutan }}{{ end }}
-                  </label>
 
-                  <input
-                    class="cursor-pointer border px-2 py-1 rounded bg-gray-300 shadow text-sm w-full"
-                    id="gambar_{{ .Urutan }}"
-                    name="gambar"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    required
-                  >
+              <!-- Submit -->
+              <button
+                type="submit"
+                class="w-full rounded-lg bg-primary px-4 py-3 mt-2
+                 font-semibold text-white hover:opacity-90"
+              >
+                Simpan Perubahan
+              </button>
 
-                  <button disabled type="submit" class="rounded bg-primary shadow py-1">
-                    Simpan
-                  </button>
-                </div>
-              </form>
             </div>
-          {{ end }}
+          </form>
+          <p class="font-medium mb-2">Gambar produk</p>
+          <div class="grid grid-cols-2 gap-4 mb-5">
+            {{ $produk := .Produk }}  
+            {{ range .Produk.Gambar }}
+              <div class="flex flex-col gap-2 border border-gray-400 rounded p-3">
+                <div>
+                  {{ if .FilePath }}
+                    <img
+                      src="/static/uploads/{{ .FilePath }}"
+                      alt="Gambar produk"
+                      class="aspect-square object-cover rounded w-full old-img"
+                    >
+                  {{ else }}
+                    <div class="aspect-square flex items-center justify-center bg-gray-100 rounded-lg preview">
+                      <i class="fa-solid fa-image text-3xl text-gray-400"></i>
+                    </div>
+                  {{ end }}
+                </div>
+                <form
+                  action="/admin/produk/{{ $produk.ID }}/gambar/{{ .Urutan }}"
+                  method="POST"
+                  enctype="multipart/form-data"
+                >
+                  <input
+                      type="hidden"
+                      name="csrf_token"
+                      value="{{ $csrfToken }}"
+                  >
+                  <div class="flex flex-col gap-2">
+                    <label
+                      class="mb-0 text-sm font-medium"
+                      for="gambar_{{ .Urutan }}"
+                    >
+                      {{ if eq .Urutan 1 }}Thumbnail{{ else }}Gambar {{ .Urutan }}{{ end }}
+                    </label>
+  
+                    <input
+                      class="cursor-pointer border px-2 py-1 rounded bg-gray-300 shadow text-sm w-full"
+                      id="gambar_{{ .Urutan }}"
+                      name="gambar"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      required
+                    >
+  
+                    <button disabled type="submit" class="rounded bg-primary shadow py-1">
+                      Simpan
+                    </button>
+                  </div>
+                </form>
+              </div>
+            {{ end }}
+          </div>
         </div>
       </div>
     </main>
@@ -115,7 +242,19 @@
           preview.replaceChildren(img);
         });
       });
+
+      const noMeja = document.querySelector('meta[name="nomor-meja"]').content;
+
+      const arr = window.location.href.split("/");
+      arr.pop();
+
+      function close() {
+        window.location.href = arr.join("/");
+      }
+
+      document.getElementById("close_cart").addEventListener("click", close);
     </script>
   </body>
+
 </html>
 {{ end }}

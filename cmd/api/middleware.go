@@ -244,6 +244,22 @@ func (app *application) csrf(next http.Handler) http.Handler {
 
 	csrfHandler.ExemptPath("/webhook/midtrans")
 
+	csrfHandler.SetFailureHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		err := r.ParseMultipartForm(10 << 20)
+
+		app.logger.Error(
+			"CSRF validation failed",
+			"reason", nosurf.Reason(r),
+			"method", r.Method,
+			"uri", r.URL.RequestURI(),
+			"cookie_present", hasCSRFCookie(r),
+			"form_token_present", r.FormValue(nosurf.FormFieldName) != "",
+			"parse_multipart_error", err,
+		)
+
+		http.Error(w, "CSRF token validation failed", http.StatusBadRequest)
+	}))
+
 	return csrfHandler
 }
 
