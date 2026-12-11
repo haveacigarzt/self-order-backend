@@ -1,0 +1,138 @@
+{{ define "modal-produk-new"}}
+{{ $csrfToken := .CSRFToken }}
+<div id="add-menu" class="add-menu mx-auto max-w-125 min-w-0">
+  <div class="flex flex-col gap-3 mb-25 py-4">
+      <!-- Header -->
+      <div class="px-4 flex items-center">
+        <button
+            id="button_close_modal"
+            type="button"
+            class="flex me-3 h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+        >
+            <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <h2 class="text-lg font-semibold">Tambah produk baru</h2>
+      </div>
+      <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
+      <div class="px-4">
+        <form
+          action="/admin/produk"
+          method="POST"
+          class="mb-5 px-2 pb-5 border-b border-gray-300"
+        >
+          <input
+              type="hidden"
+              name="csrf_token"
+              value="{{ $csrfToken }}"
+          >
+          <div class="flex flex-col gap-3">
+
+            <!-- Nama Produk -->
+            <div>
+              <label for="nama" class="block  font-medium mb-1.5">
+                Nama Produk
+              </label>
+              <input
+                type="text"
+                id="nama"
+                name="nama"
+                maxlength="100"
+                required
+                class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                placeholder="Masukkan nama produk"
+              >
+            </div>
+
+            <!-- Grup Produk -->
+            <div>
+              <label for="grup_id" class="block  font-medium mb-1.5">
+                Grup Produk
+              </label>
+              <select
+                id="grup_id"
+                name="grup_id"
+                required
+                class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                outline-none focus:border-primary"
+              >
+                {{range .GrupProduk}}
+                  <option
+                    value="{{.GrupID}}"
+                  >
+                    {{.GrupNama}}
+                  </option>
+                {{end}}
+              </select>
+            </div>
+
+            <!-- Deskripsi -->
+            <div>
+              <label for="deskripsi" class="block  font-medium mb-1.5">
+                Deskripsi
+              </label>
+              <textarea
+                id="deskripsi"
+                name="deskripsi"
+                rows="3"
+                maxlength="255"
+                required
+                class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                outline-none focus:border-primary resize-none"
+                placeholder="Masukkan deskripsi produk"
+              ></textarea>
+            </div>
+
+            <!-- Harga -->
+            <div>
+              <label for="harga" class="block  font-medium mb-1.5">
+                Harga (Rp)
+              </label>
+              <input
+                type="number"
+                id="harga"
+                name="harga"
+                min="0"
+                max="2000000"
+                step="1"
+                required
+                class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                outline-none focus:border-primary"
+                placeholder="Contoh: 25000"
+              >
+            </div>
+
+            <!-- Stok -->
+            <div>
+              <label for="stok" class="block  font-medium mb-1.5">
+                Stok
+              </label>
+              <input
+                type="number"
+                id="stok"
+                name="stok"
+                min="0"
+                max="30000"
+                step="1"
+                required
+                class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                outline-none focus:border-primary"
+                placeholder="Masukkan stok produk"
+              >
+            </div>
+
+            <!-- Submit -->
+            <button
+              type="submit"
+              class="w-full rounded-lg bg-primary px-4 py-3 mt-2
+              font-semibold text-white hover:opacity-90"
+            >
+              Kirim
+            </button>
+
+          </div>
+        </form>
+      </div>
+  </div>
+</div>
+{{end}}

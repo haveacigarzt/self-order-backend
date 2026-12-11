@@ -34,9 +34,10 @@ type ProdukGambar struct {
 }
 
 type ProdukGroup struct {
-	GrupID   int64
-	GrupNama string
-	Produk   []*Produk
+	GrupID       int64
+	GrupNama     string
+	JumlahProduk int32
+	Produk       []*Produk
 }
 
 func ValidateProduk(v *validator.Validator, produk *Produk) {
@@ -265,7 +266,7 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters) ([]*Produk, Met
 		SELECT count(*) OVER(), p.id, p.created_at, p.nama, p.deskripsi, p.grup_id, gp.nama AS grup_nama, p.slug, p.stok, p.harga, p.version
 		FROM produk p JOIN grup_produk gp ON p.grup_id = gp.id
 		WHERE (to_tsvector('simple', p.nama) @@ plainto_tsquery('simple', $1) OR $1 = '')
-		ORDER BY gp.nama ASC, %s %s, p.id ASC
+		ORDER BY gp.urutan ASC, %s %s, p.id ASC
 		LIMIT $2 OFFSET $3`, filters.sortColumn(), filters.sortDirection())
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -317,9 +318,14 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters) ([]*Produk, Met
 
 func (m ProdukModel) GetAllGrupProduk() ([]*ProdukGroup, error) {
 	query := `
-		SELECT id, nama
-		FROM grup_produk
-		ORDER BY nama ASC
+    SELECT
+        gp.id,
+        gp.nama,
+        COUNT(p.id) AS jumlah_produk
+    FROM grup_produk gp
+    LEFT JOIN produk p ON p.grup_id = gp.id
+    GROUP BY gp.id, gp.nama, gp.urutan
+    ORDER BY gp.urutan ASC
 	`
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -339,6 +345,7 @@ func (m ProdukModel) GetAllGrupProduk() ([]*ProdukGroup, error) {
 		err := rows.Scan(
 			&grup.GrupID,
 			&grup.GrupNama,
+			&grup.JumlahProduk,
 		)
 		if err != nil {
 			return nil, err

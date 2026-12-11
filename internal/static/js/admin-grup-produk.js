@@ -1,0 +1,99 @@
+const buttonBackToTop = document.getElementById("button_back_to_top");
+buttonBackToTop.addEventListener("click", () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+const backToTop = document.getElementById("back_to_top");
+
+const checkScroll = () => {
+  const show =
+    window.innerHeight + window.scrollY >=
+    document.documentElement.scrollHeight - 50;
+
+  backToTop.classList.toggle("hidden", !show);
+};
+
+window.addEventListener("scroll", checkScroll);
+window.addEventListener("resize", checkScroll);
+
+checkScroll();
+
+const sidebar = document.getElementById("sidebar");
+const sidebarPanel = document.getElementById("sidebar-panel");
+const sidebarOverlay = document.getElementById("sidebar-overlay");
+
+const openSidebarButton = document.getElementById("open-sidebar");
+const closeSidebarButton = document.getElementById("close-sidebar");
+
+function openSidebar() {
+  sidebar.classList.remove("invisible");
+
+  // Beri kesempatan browser menerapkan visibility
+  requestAnimationFrame(() => {
+    sidebarPanel.classList.remove("-translate-x-full");
+    sidebarOverlay.classList.remove("opacity-0");
+  });
+
+  document.body.classList.add("overflow-hidden");
+}
+
+function closeSidebar() {
+  sidebarPanel.classList.add("-translate-x-full");
+  sidebarOverlay.classList.add("opacity-0");
+
+  // Tunggu animasi selesai sebelum menyembunyikan sidebar
+  setTimeout(() => {
+    sidebar.classList.add("invisible");
+  }, 300);
+
+  document.body.classList.remove("overflow-hidden");
+}
+
+openSidebarButton.addEventListener("click", openSidebar);
+closeSidebarButton.addEventListener("click", closeSidebar);
+sidebarOverlay.addEventListener("click", closeSidebar);
+
+const addMenu = document.getElementById("add-menu");
+const closeModalButton = document.getElementById("button_close_modal");
+const openModalButton = document.getElementById("button_open_modal");
+
+window.addEventListener("popstate", () => {
+  const url = new URL(window.location.href);
+
+  const isOpenAddMenu = url.hash === "#add-menu";
+
+  addMenu.classList.toggle("active", isOpenAddMenu);
+
+  document.body.classList.toggle("overflow-hidden", isOpenAddMenu);
+});
+
+function openAddMenu() {
+  const url = new URL(window.location.href);
+
+  url.hash = "add-menu";
+
+  history.pushState({}, "", url);
+
+  addMenu.classList.add("active");
+  document.body.classList.add("overflow-hidden");
+}
+
+function closeAddMenu() {
+  addMenu.classList.remove("active");
+
+  document.body.classList.remove("overflow-hidden");
+
+  history.replaceState(
+    {},
+    "",
+    window.location.pathname + window.location.search,
+  );
+}
+
+openModalButton.addEventListener("click", () => {
+  openAddMenu();
+});
+
+closeModalButton.addEventListener("click", () => {
+  closeAddMenu();
+});

@@ -307,6 +307,9 @@ func newTemplateCache() (map[string]*template.Template, error) {
 
 			return base64.StdEncoding.EncodeToString(b)
 		},
+		"add": func(a, b int) int {
+			return a + b
+		},
 	}
 
 	ts, err := template.New("").Funcs(funcMap).ParseFiles(
@@ -315,9 +318,13 @@ func newTemplateCache() (map[string]*template.Template, error) {
 		"./internal/views/back-to-top.tmpl",
 		"./internal/views/footer.tmpl",
 		"./internal/views/modal-produk.tmpl",
+		"./internal/views/modal-produk-new.tmpl",
+		"./internal/views/modal-grup-new.tmpl",
 		"./internal/views/error.tmpl",
 		"./internal/views/single-produk.tmpl",
+		"./internal/views/single-grup-produk.tmpl",
 		"./internal/views/admin-main.tmpl",
+		"./internal/views/admin-grup-produk.tmpl",
 		"./internal/views/produk-list-admin.tmpl",
 		"./internal/views/cart.tmpl",
 		"./internal/views/pembayaran.tmpl",
@@ -333,9 +340,13 @@ func newTemplateCache() (map[string]*template.Template, error) {
 	cache["back-to-top"] = ts
 	cache["footer"] = ts
 	cache["modal-produk"] = ts
+	cache["modal-produk-new"] = ts
+	cache["modal-grup-new"] = ts
 	cache["error"] = ts
 	cache["single-produk"] = ts
+	cache["single-grup-produk"] = ts
 	cache["admin-main"] = ts
+	cache["admin-grup-produk"] = ts
 	cache["produk-list-admin"] = ts
 	cache["cart"] = ts
 	cache["pembayaran"] = ts

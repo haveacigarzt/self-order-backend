@@ -132,49 +132,62 @@ func (app *application) showProdukHandler(w http.ResponseWriter, r *http.Request
 }
 
 func (app *application) createProdukHandler(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		Nama      string `json:"nama"`
-		Deskripsi string `json:"deskripsi"`
-		GrupID    int64  `json:"grup_id"`
-		Harga     uint32 `json:"harga"`
-		Stok      uint16 `json:"stok"`
-	}
-	err := app.readJSON(w, r, &input)
+	err := r.ParseForm()
 	if err != nil {
 		app.badRequestResponse(w, r, err)
 		return
 	}
 
-	produk := &data.Produk{
-		Nama:      input.Nama,
-		Slug:      app.generateSlug(input.Nama),
-		Deskripsi: input.Deskripsi,
-		GrupID:    input.GrupID,
-		Harga:     input.Harga,
-		Stok:      input.Stok,
+	var produk data.Produk
+
+	produk.Nama = r.FormValue("nama")
+	produk.Deskripsi = r.FormValue("deskripsi")
+
+	if value := r.FormValue("grup_id"); value != "" {
+		produk.GrupID, err = strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
 	}
 
-	// Initialize a new Validator instance.
+	if value := r.FormValue("harga"); value != "" {
+		harga, err := strconv.ParseUint(value, 10, 32)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+
+		produk.Harga = uint32(harga)
+	}
+
+	if value := r.FormValue("stok"); value != "" {
+		stok, err := strconv.ParseUint(value, 10, 16)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+
+		produk.Stok = uint16(stok)
+	}
+
+	produk.Slug = app.generateSlug(produk.Nama)
+
 	v := validator.New()
 
-	if data.ValidateProduk(v, produk); !v.Valid() {
+	if data.ValidateProduk(v, &produk); !v.Valid() {
 		app.failedValidationResponse(w, r, v.Errors)
 		return
 	}
 
-	err = app.models.Produk.Insert(produk)
+	err = app.models.Produk.Insert(&produk)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
 	}
 
-	headers := make(http.Header)
-	headers.Set("Location", fmt.Sprintf("/v1/produk/%d", produk.ID))
-
-	err = app.writeJSON(w, http.StatusCreated, envelope{"produk": produk}, headers)
-	if err != nil {
-		app.serverErrorResponse(w, r, err)
-	}
+	// Redirect atau render response.
+	http.Redirect(w, r, "/admin/produk", http.StatusSeeOther)
 }
 
 func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Request) {

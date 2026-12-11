@@ -1,0 +1,85 @@
+{{ define "modal-grup-new"}}
+{{ $csrfToken := .CSRFToken }}
+<div id="add-menu" class="add-menu mx-auto max-w-125 min-w-0">
+  <div class="flex flex-col gap-3 mb-25 py-4">
+      <!-- Header -->
+      <div class="px-4 flex items-center">
+        <button
+            id="button_close_modal"
+            type="button"
+            class="flex me-3 h-9 w-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+        >
+            <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <h2 class="text-lg font-semibold">Tambah grup baru</h2>
+      </div>
+      <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
+      <div class="px-4">
+        <form
+          action="/admin/grup-produk"
+          method="POST"
+          class="mb-5 px-2 pb-5 border-b border-gray-300"
+        >
+          <input
+              type="hidden"
+              name="csrf_token"
+              value="{{ $csrfToken }}"
+          >
+          <div class="flex flex-col gap-3">
+
+            <!-- Nama Produk -->
+            <div>
+              <label for="nama" class="block  font-medium mb-1.5">
+                Nama Grup
+              </label>
+              <input
+                type="text"
+                id="nama"
+                name="nama"
+                maxlength="100"
+                required
+                class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                placeholder="Masukkan nama grup"
+              >
+            </div>
+
+            <div>
+              <label for="urutan" class="block  font-medium mb-1.5">
+                Urutan
+              </label>
+              <select
+                id="urutan"
+                name="urutan"
+                required
+                class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                outline-none focus:border-primary"
+              >
+                {{range $i := .JumlahOptions}}
+                    <option value="{{$i}}">
+                        {{$i}}
+                    </option>
+                {{end}}
+                {{ if gt .JumlahGrup 1 }}
+                <option value="{{ add .JumlahGrup 1 }}" selected>
+                    {{ add .JumlahGrup 1 }}
+                </option>
+                {{ end }}
+              </select>
+            </div>
+
+            <!-- Submit -->
+            <button
+              type="submit"
+              class="w-full rounded-lg bg-primary px-4 py-3 mt-2
+              font-semibold text-white hover:opacity-90"
+            >
+              Kirim
+            </button>
+
+          </div>
+        </form>
+      </div>
+  </div>
+</div>
+{{end}}

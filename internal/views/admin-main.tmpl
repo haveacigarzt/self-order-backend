@@ -4,6 +4,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{.CSRFToken}}">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -42,11 +43,9 @@
               <p class="font-semibold">50</p>
               </div>
               <div>
-              <a href="/">
-                  <button class="py-1 px-3 bg-gray-50 rounded-lg border border-gray-300 shadow font-semibold">
-                    <i class="fa-solid fa-plus me-2 text-sm"></i>Produk Baru
-                  </button>
-              </a>
+                <button class="py-1 px-3 bg-gray-50 rounded-lg border border-gray-300 shadow font-semibold" id="button_open_modal">
+                  <i class="fa-solid fa-plus me-2 text-sm"></i>Produk Baru
+                </button>
               </div>
           </div>
           </div>
@@ -54,6 +53,7 @@
       <div id="produk-list">
         {{template "produk-list-admin" .}}
       </div>
+       {{template "modal-produk-new" .}}
       {{template "back-to-top" .}}
     </main>
     <div
@@ -95,7 +95,7 @@
               Grup Produk
             </div>
           </a>
-          <a href="/admin/grup-produk">
+          <a href="/admin/logout">
             <div class="font-semibold font-bold p-2 rounded-lg border border-gray-300 bg-white shadow-sm">
               <i class="fa-solid fa-circle-left me-2"></i> Logout
             </div>

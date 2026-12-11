@@ -1,0 +1,117 @@
+{{define "single-grup-produk"}}
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{.CSRFToken}}">
+
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+    
+    <link rel="stylesheet" href="/static/css/custom.css">
+    <title>Admin - Edit Grup Produk</title>
+  </head>
+  <body class="min-h-screen">
+    {{ $csrfToken := .CSRFToken }}
+    <main class="mx-auto max-w-125 min-w-0 bg-white">
+
+      <div class="flex flex-col gap-3 py-4 max-h-screen overflow-y-auto">
+        <div class="px-4 flex items-center">
+          <button
+          id="close_cart"
+          type="button"
+          class="flex me-3 h-9 w-9 items-center justify-center rounded-full
+          bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+          >
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <h2 class="text-lg font-semibold">Edit grup produk</h2>
+        </div>
+        <div class="bg-linear-to-t from-white to-gray-200 h-2 shrink-0"></div>
+        <div class="px-4">
+          <form
+            action="/admin/grup-produk/{{.GrupProduk.ID}}"
+            method="POST"
+            class="mb-5 px-2 pb-5 border-b border-gray-300"
+          >
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="{{ $csrfToken }}"
+            >
+            <div class="flex flex-col gap-3">
+
+              <!-- Nama Produk -->
+              <div>
+                <label for="nama" class="block  font-medium mb-1.5">
+                  Nama Grup
+                </label>
+                <input
+                  type="text"
+                  id="nama"
+                  name="nama"
+                  value="{{.GrupProduk.Nama}}"
+                  maxlength="100"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  placeholder="Masukkan nama grup"
+                >
+              </div>
+
+              <div>
+                <label for="urutan" class="block  font-medium mb-1.5">
+                  Urutan
+                </label>
+                <select
+                  id="urutan"
+                  name="urutan"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                  outline-none focus:border-primary"
+                >
+                  {{range $i := .JumlahOptions}}
+                      <option value="{{$i}}" {{ if eq $i $.GrupProduk.Urutan }}selected{{end}} >
+                          {{$i}}
+                      </option>
+                  {{end}}
+                </select>
+              </div>
+
+              <!-- Version (Optimistic Locking) -->
+              <input
+                type="hidden"
+                name="version"
+                value="{{.Produk.Version}}"
+              >
+
+              <!-- Submit -->
+              <button
+                type="submit"
+                class="w-full rounded-lg bg-primary px-4 py-3 mt-2
+                 font-semibold text-white hover:opacity-90"
+              >
+                Simpan Perubahan
+              </button>
+
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+    <script>
+      const arr = window.location.href.split("/");
+      arr.pop();
+
+      function close() {
+        window.location.href = arr.join("/");
+      }
+
+      document.getElementById("close_cart").addEventListener("click", close);
+    </script>
+  </body>
+
+</html>
+{{ end }}
