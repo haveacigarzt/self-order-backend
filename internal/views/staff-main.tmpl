@@ -1,0 +1,391 @@
+{{define "staff-main"}}
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{.CSRFToken}}">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+    
+    <link rel="stylesheet" href="/static/css/custom.css">
+    <title>Daftar Pesanan</title>
+  </head>
+  <body class="min-h-screen">
+    <header class="bg-white px-5 py-3 border-b border-gray-300">
+      <div class="flex items-center">
+        <div class="flex-1 flex justify-start">
+          <div class="text-sm font-bold px-2 py-1 rounded-lg border border-gray-300 bg-white shadow-sm cursor-pointer" id="open-sidebar">
+            <i class="fa-solid fa-bars"></i>
+          </div>
+        </div>
+        <div class="flex-3 flex justify-center">
+          <img
+              src="/static/img/logo-white.png"
+              alt="Logo"
+              class="w-40 h-12 object-fill"
+          />
+        </div>
+        <div class="flex-1 flex justify-end">
+          <div class="text-sm font-bold px-2 py-1 rounded-lg border border-gray-300 bg-white shadow-sm">
+            Staff
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="bg-neutral-100 px-5 pb-23">
+      <div id="produk-list">
+        <nav
+          id="group-nav"
+          class="sticky top-0 z-50 -mx-5 bg-neutral-100 px-5 border-b border-gray-300"
+      >
+          <div
+              id="nav-container"
+              class="flex w-full min-w-0 gap-3 justify-center py-2">
+              <a href="#" class="shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase active">
+                  PAID
+              </a>
+              <a href="#" class="shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase">
+                  COOKING
+              </a>
+              <a href="#" class="shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase">
+                  SERVED
+              </a>
+              <a href="#" class="shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase">
+                  CONFIRMED
+              </a>
+          </div>
+      </nav>
+      <div id="paid_list" class="flex flex-col gap-3 py-3">
+        {{ range .Pesanan }}
+          {{ if eq .Status "paid" }}
+          <div class="p-3 border border-gray-300 rounded-lg bg-white shadow-sm flex gap-3 card-pesanan cursor-pointer" data-pesanan="{{ . | toJSON}}">
+
+            <!-- Informasi Pesanan -->
+            <div class="flex-[2] min-w-0 informasi-pesanan">
+              <div class="grid grid-cols-3 gap-x-3 gap-y-4">
+
+                <div class="min-w-0">
+                  <small>Pesanan ID</small>
+                  <p>{{ .ID }}</p>
+                </div>
+
+                <div class="col-span-2 min-w-0">
+                  <small>Waktu Bayar</small>
+                  {{ range .StatusTimeline }}
+                    {{ if eq .Status "paid" }}
+                      <p>{{ .CreatedAtFormatted }}</p>
+                    {{ end }}
+                  {{ end }}
+                </div>
+
+                <div class="min-w-0">
+                  <small>Nama Pemesan</small>
+                  <p class="-mt-1 truncate" title="{{ .NamaPemesan }}">
+                    {{ .NamaPemesan }}
+                  </p>
+                </div>
+
+                <div class="min-w-0">
+                  <small>Nomor Meja</small>
+                  <p>{{ .NoMeja }}</p>
+                </div>
+
+                <div class="min-w-0">
+                  <small>Total Amount</small>
+                  <p>{{ .TotalAmountFormatted }}</p>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- Daftar Produk -->
+            <div class="flex-[5] min-w-0 ps-3 border-l border-gray-300 grid grid-cols-5 gap-3">
+              {{ range .PesananProduk }}
+                <div class="rounded-lg shadow-md bg-white produk-card relative">
+                    <div class="flex gap-2">
+                      <div class="flex-2">
+                        {{ if (index .Produk.Gambar 0).FilePath }}
+                            <img
+                                src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
+                                alt=""
+                                class="aspect-square object-cover rounded-tl-lg"
+                            >
+                            {{ else }}
+                            <img
+                                src="/static/img/placeholder.svg"
+                                alt="Placeholder"
+                                class="aspect-square object-cover rounded-tl-lg"
+                            >
+                        {{ end }}
+                      </div>
+                      <div class="flex-3">
+                        <p>
+                          Qty: {{ .Produk.Qty }}
+                        </p>
+                      </div>
+                    </div>
+                    <div class="p-2 min-w-0">
+                      <p class="whitespace-normal break-words">
+                        {{ .Produk.Nama }}
+                      </p>
+
+                      <small class="block whitespace-normal break-words text-gray-500">
+                        <i class="fa-regular fa-note-sticky"></i>
+                        {{ .Produk.Catatan }}
+                      </small>
+                    </div>
+                </div>
+              {{ end }}
+            </div>
+
+          </div>
+          {{ end }}
+        {{ end }}
+      </div>
+      </div>
+      {{template "back-to-top" .}}
+    </main>
+    <div
+      id="sidebar"
+      class="fixed inset-0 z-50 invisible"
+    >
+      <!-- Background Overlay -->
+      <div
+        id="sidebar-overlay"
+        class="absolute inset-0 bg-black/50 opacity-0 transition-opacity duration-300"
+      ></div>
+
+      <!-- Sidebar Panel -->
+      <div
+        id="sidebar-panel"
+        class="absolute top-0 bottom-0 left-0 w-65
+              bg-white p-5
+              overflow-y-auto
+              -translate-x-full
+              transition-transform duration-300 ease-in-out"
+      >
+        <div class="flex justify-end">
+          <button
+          id="close-sidebar"
+          class="text-sm font-bold px-2 py-1 rounded-lg border border-gray-300 bg-white shadow-sm"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="mt-5 flex flex-col gap-5">
+          <div class="font-semibold font-bold p-2 rounded-lg border border-gray-300 bg-gray-100 opacity-70">
+            <i class="fa-solid fa-box-open me-2"></i>
+            Produk
+          </div>
+          <a href="/admin/grup-produk">
+            <div class="font-semibold font-bold p-2 rounded-lg border border-gray-300 bg-white shadow-sm">
+              <i class="fa-regular fa-object-group me-2"></i>
+              Grup Produk
+            </div>
+          </a>
+          <a href="/admin/logout">
+            <div class="font-semibold font-bold p-2 rounded-lg border border-gray-300 bg-white shadow-sm">
+              <i class="fa-solid fa-circle-left me-2"></i> Logout
+            </div>
+          </a>
+        </div>
+      </div>
+    </div>
+    <!-- Modal Overlay -->
+    <div
+      id="modal"
+      class="fixed inset-0 z-50 hidden opacity-0 items-center justify-center bg-black/50 p-4 transition-opacity duration-200 ease-out"
+    >
+      <!-- Modal Content -->
+      <div
+        id="modal-content"
+        class="w-full max-w-md rounded-xl bg-white shadow-xl opacity-0 scale-95 transition-all duration-200 ease-out"
+      >
+        <!-- Header -->
+        <div class="flex items-center justify-between p-4">
+          <h2 class="text-lg font-semibold">Konfirmasi Pesanan (ID: <span id="pesanan_id_title"></span>)</h2>
+
+          <button
+            id="close-modal"
+            class="text-gray-500 hover:text-black text-xl"
+          >
+            &times;
+          </button>
+        </div>
+
+        <!-- Body -->
+        <div class="px-4 pb-2">
+          <div class="border border-gray-300 rounded-lg mb-3" id="pesanan_produk_list_container">
+            
+          </div>
+          <small class="text-gray-500 italic">Centang semua items untuk mengonfirmasi</small>
+        </div>
+
+        <!-- Footer -->
+        <div class="flex justify-end gap-2 border-t border-gray-300 p-4">
+          <button
+            id="cancel-modal"
+            class="rounded-lg border border-gray-300 px-4 py-2"
+          >
+            Batal
+          </button>
+
+          <button class="rounded-lg bg-green-600 px-4 py-2 text-white">
+            Konfirmasi
+          </button>
+        </div>
+      </div>
+    </div>
+  </body>
+  <script>
+    const sidebar = document.getElementById("sidebar");
+    const sidebarPanel = document.getElementById("sidebar-panel");
+    const sidebarOverlay = document.getElementById("sidebar-overlay");
+
+    const openSidebarButton = document.getElementById("open-sidebar");
+    const closeSidebarButton = document.getElementById("close-sidebar");
+
+    function openSidebar() {
+      sidebar.classList.remove("invisible");
+
+      // Beri kesempatan browser menerapkan visibility
+      requestAnimationFrame(() => {
+        sidebarPanel.classList.remove("-translate-x-full");
+        sidebarOverlay.classList.remove("opacity-0");
+      });
+
+      document.body.classList.add("overflow-hidden");
+    }
+
+    function closeSidebar() {
+      sidebarPanel.classList.add("-translate-x-full");
+      sidebarOverlay.classList.add("opacity-0");
+
+      // Tunggu animasi selesai sebelum menyembunyikan sidebar
+      setTimeout(() => {
+        sidebar.classList.add("invisible");
+      }, 300);
+
+      document.body.classList.remove("overflow-hidden");
+    }
+
+    openSidebarButton.addEventListener("click", openSidebar);
+    closeSidebarButton.addEventListener("click", closeSidebar);
+    sidebarOverlay.addEventListener("click", closeSidebar);
+
+    const modal = document.getElementById("modal");
+    const modalContent = document.getElementById("modal-content");
+
+    const pesanan_id_title = document.getElementById("pesanan_id_title")
+    const pesanan_produk_list_container = document.getElementById("pesanan_produk_list_container")
+
+    const openModal = (pesanan) => {
+      console.log(pesanan)
+      pesanan_id_title.textContent = pesanan.id
+      let pesanan_produk_list = ""
+      pesanan.pesanan_produk.forEach(el => {
+        let img_component = ""
+        const thumbnail_url = el.produk.gambar[0].filepath
+        if (thumbnail_url) {
+          img_component += `
+            <img
+              src="/static/uploads/${thumbnail_url}"
+              alt=""
+              class="aspect-square object-cover rounded-lg"
+            >
+          `
+        } else {
+          img_component += `
+            <img
+              src="/static/img/placeholder.svg"
+              alt="Placeholder"
+              class="aspect-square object-cover rounded-lg"
+            >
+          `
+        }
+        pesanan_produk_list += `
+          <label for="${el.produk.id}" class="block p-3 border-b border-gray-300 last:border-b-0">
+            <div class="flex justify-between gap-3">
+              <div class="flex-1">
+                ${img_component}
+              </div>
+              <div class="flex-6">
+                <div class="truncate">
+                  ${el.produk.nama}
+                </div>
+                <div class="text-sm italic font-light">
+                  <i class="fa-regular fa-note-sticky"></i>
+                  ${el.produk.catatan}
+                </div>
+              </div>
+              <div>
+                <input id="${el.produk.id}" type="checkbox" name="${el.produk.id}" required>
+              </div>
+            </div>
+          </label>`
+      })
+      pesanan_produk_list_container.innerHTML = pesanan_produk_list;
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      document.body.classList.add("overflow-hidden");
+
+      // Memulai dari kondisi awal
+      requestAnimationFrame(() => {
+        modal.classList.remove("opacity-0");
+        modalContent.classList.remove("opacity-0", "scale-95");
+
+        modalContent.classList.add("opacity-100", "scale-100");
+      });
+
+    };
+
+    const closeModal = () => {
+      modal.classList.add("opacity-0");
+      modalContent.classList.remove("opacity-100", "scale-100");
+      document.body.classList.remove("overflow-hidden");
+
+      modalContent.classList.add("opacity-0", "scale-95");
+
+      // Tunggu animasi selesai
+      setTimeout(() => {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }, 200);
+    };
+
+    document.querySelectorAll(".card-pesanan").forEach((el) => {
+      el.addEventListener("click", () => {
+        try {
+          const encoded = el.dataset.pesanan;
+          const pesanan = JSON.parse(atob(encoded));
+          openModal(pesanan);
+        } catch (error) {
+          console.error("Gagal membaca data produk:", error);
+        }
+      });
+    })
+
+    document.getElementById("close-modal").addEventListener("click", closeModal);
+
+    document.getElementById("cancel-modal").addEventListener("click", closeModal);
+
+    // Klik area luar modal
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) {
+        closeModal();
+      }
+    });
+
+    // Tombol Escape
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+        closeModal();
+      }
+    });
+  </script>
+</html>
+{{ end }}

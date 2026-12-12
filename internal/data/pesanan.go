@@ -24,17 +24,28 @@ const (
 )
 
 type Pesanan struct {
-	ID                   int64         `json:"id"`
-	NoMeja               string        `json:"no_meja"`
-	Status               PesananStatus `json:"status"`
-	IDTransaksi          *string       `json:"id_transaksi"`
-	TotalAmount          float64       `json:"total_amount"`
-	TotalAmountFormatted string        `json:"total_amount_formatted,omitempty"`
-	CreatedAtFormatted   string        `json:"created_at_formatted,omitempty"`
-	NamaPemesan          *string       `json:"nama_pemesan"`
-	CreatedAt            time.Time     `json:"created_at"`
-	UpdatedAt            time.Time     `json:"updated_at"`
-	Catatan              *string       `json:"catatan"`
+	ID                   int64            `json:"id"`
+	NoMeja               string           `json:"no_meja"`
+	Status               PesananStatus    `json:"status"`
+	IDTransaksi          *string          `json:"id_transaksi"`
+	TotalAmount          float64          `json:"total_amount"`
+	TotalAmountFormatted string           `json:"total_amount_formatted,omitempty"`
+	CreatedAtFormatted   string           `json:"created_at_formatted,omitempty"`
+	NamaPemesan          *string          `json:"nama_pemesan"`
+	EmailPemesan         *string          `json:"email_pemesan"`
+	CreatedAt            time.Time        `json:"created_at"`
+	UpdatedAt            time.Time        `json:"updated_at"`
+	Catatan              *string          `json:"catatan"`
+	StatusTimeline       []StatusTimeline `json:"status_timeline"`
+	PesananProduk        []PesananProduk  `json:"pesanan_produk"`
+	QtyItems             uint16           `json:"qty_items"`
+}
+
+type StatusTimeline struct {
+	// PesananID int64
+	Status             string
+	CreatedAt          time.Time
+	CreatedAtFormatted string
 }
 
 type PesananProduk struct {
@@ -586,6 +597,152 @@ func (m PesananModel) ListPesananByIDTransaksi(token string, statusExclude strin
 	}
 
 	return &pesanan, nil
+}
+
+func (m PesananModel) ListPesanan() ([]Pesanan, error) {
+	query := `
+        SELECT
+            p.id,
+            p.no_meja,
+            p.status,
+            p.id_transaksi,
+            p.total_amount,
+            p.nama_pemesan,
+            p.email_pemesan,
+            p.catatan,
+            p.created_at,
+            p.updated_at,
+            st.status,
+            st.created_at
+        FROM pesanan p
+        LEFT JOIN status_timeline st
+            ON st.pesanan_id = p.id
+        WHERE p.status IN ('paid', 'cooking', 'served')
+        ORDER BY p.created_at DESC, st.created_at ASC
+    `
+
+	rows, err := m.DB.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	pesananList := []Pesanan{}
+	pesananMap := make(map[int64]int)
+
+	for rows.Next() {
+		var p Pesanan
+		var timelineStatus sql.NullString
+		var timelineCreatedAt sql.NullTime
+
+		err := rows.Scan(
+			&p.ID,
+			&p.NoMeja,
+			&p.Status,
+			&p.IDTransaksi,
+			&p.TotalAmount,
+			&p.NamaPemesan,
+			&p.EmailPemesan,
+			&p.Catatan,
+			&p.CreatedAt,
+			&p.UpdatedAt,
+			&timelineStatus,
+			&timelineCreatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		index, exists := pesananMap[p.ID]
+
+		if !exists {
+			p.StatusTimeline = []StatusTimeline{}
+			p.PesananProduk = []PesananProduk{}
+
+			pesananList = append(pesananList, p)
+			index = len(pesananList) - 1
+			pesananMap[p.ID] = index
+		}
+
+		if timelineStatus.Valid {
+			pesananList[index].StatusTimeline = append(
+				pesananList[index].StatusTimeline,
+				StatusTimeline{
+					Status:    timelineStatus.String,
+					CreatedAt: timelineCreatedAt.Time,
+				},
+			)
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Ambil detail produk setiap pesanan.
+	for i := range pesananList {
+		produk, err := m.GetPesananProduk(pesananList[i].ID)
+		if err != nil {
+			return nil, err
+		}
+
+		pesananList[i].PesananProduk = produk
+	}
+
+	return pesananList, nil
+}
+
+func (m PesananModel) GetPesananProduk(pesananID int64) ([]PesananProduk, error) {
+	query := `
+        SELECT
+						pp.id,
+            pp.pesanan_id,
+            pp.produk_id,
+            pp.qty,
+            pp.catatan,
+            pp.harga_saat_pesan,
+            pp.subtotal,
+            p.nama
+        FROM pesanan_produk pp
+        INNER JOIN produk p
+            ON p.id = pp.produk_id
+        WHERE pp.pesanan_id = $1
+        ORDER BY pp.produk_id ASC
+    `
+
+	rows, err := m.DB.Query(query, pesananID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	produkList := []PesananProduk{}
+
+	for rows.Next() {
+		var pp PesananProduk
+
+		err := rows.Scan(
+			&pp.ID,
+			&pp.PesananID,
+			&pp.Produk.ID,
+			&pp.Produk.Qty,
+			&pp.Produk.Catatan,
+			&pp.HargaSaatPesan,
+			&pp.Subtotal,
+			&pp.Produk.Nama,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		produkList = append(produkList, pp)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return produkList, nil
 }
 
 // Add a placeholder method for deleting a specific record from the movies table.

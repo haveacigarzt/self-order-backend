@@ -236,3 +236,17 @@ button:focus-visible {
 .carousel-marker.active {
   background-color: var(--color-primary);
 }
+
+.card-pesanan p {
+  font-weight: 500;
+  font-size: 10pt;
+}
+
+.informasi-pesanan p {
+  margin-top: -0.25rem;
+}
+
+.card-pesanan small {
+  color: gray;
+  font-style: italic;
+}

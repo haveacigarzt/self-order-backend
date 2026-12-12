@@ -47,6 +47,7 @@ func (app *application) routes() http.Handler {
 	router.HandlerFunc(http.MethodPost, "/meja/:nomor_meja", app.addPesananHandler)
 	router.HandlerFunc(http.MethodDelete, "/meja/:nomor_meja/:id", app.removePesananHandler)
 
+	// admin
 	router.HandlerFunc(http.MethodPost, "/admin/produk", app.createProdukHandler)
 	router.HandlerFunc(http.MethodGet, "/admin/produk", app.adminMainHandler)
 	router.HandlerFunc(http.MethodGet, "/admin/produk/:slug", app.showProdukHandler)
@@ -56,6 +57,9 @@ func (app *application) routes() http.Handler {
 	router.HandlerFunc(http.MethodPost, "/admin/grup-produk", app.createGrupProdukHandlerNew)
 	router.HandlerFunc(http.MethodGet, "/admin/grup-produk/:id", app.showGrupProdukHandler)
 	router.HandlerFunc(http.MethodPost, "/admin/grup-produk/:id", app.updateGrupProdukHandler)
+
+	// staff
+	router.HandlerFunc(http.MethodGet, "/staff", app.staffMainHandler)
 
 	router.HandlerFunc(http.MethodPost, "/v1/users", app.registerUserHandler)
 	router.HandlerFunc(http.MethodPut, "/v1/users/activated", app.activateUserHandler)
