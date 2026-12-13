@@ -97,8 +97,8 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 					tx,
 					pesananID,
 					"pending_payment",
+					"customer",
 				)
-				fmt.Println("2a")
 				if err != nil {
 					app.serverErrorResponse(w, r, err)
 					return
@@ -144,6 +144,7 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 			tx,
 			pesananID,
 			"pending_payment",
+			"customer",
 		)
 		fmt.Println("1b")
 		if err != nil {
@@ -720,6 +721,7 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 			tx,
 			pembayaran.PesananID,
 			"paid",
+			"system",
 		)
 		if insertTimelineErr != nil {
 			app.serverErrorResponse(w, r, insertTimelineErr)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -13,6 +14,20 @@ import (
 )
 
 func (app *application) staffMainHandler(w http.ResponseWriter, r *http.Request) {
+	status, err := app.readStringParam(r, "status")
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	switch status {
+	case "paid", "cooking", "served", "confirmed":
+		// Valid
+	default:
+		app.notFoundResponse(w, r)
+		return
+	}
+
 	var input struct {
 		Nama string
 		data.Filters
@@ -55,7 +70,7 @@ func (app *application) staffMainHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	pesanan, err := app.models.Pesanan.ListPesanan()
+	pesanan, err := app.models.Pesanan.ListPesanan(status)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -80,6 +95,7 @@ func (app *application) staffMainHandler(w http.ResponseWriter, r *http.Request)
 	viewData := map[string]any{
 		"Pesanan":   pesanan,
 		"CSRFToken": nosurf.Token(r),
+		"Status":    status,
 	}
 
 	result, err := json.MarshalIndent(pesanan, "", "  ")
@@ -97,4 +113,84 @@ func (app *application) staffMainHandler(w http.ResponseWriter, r *http.Request)
 		app.serverErrorResponse(w, r, err)
 		return
 	}
+}
+
+func (app *application) staffUpdateStatusHandler(w http.ResponseWriter, r *http.Request) {
+	status, err := app.readStringParam(r, "status")
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	var updaragedStatus string
+
+	switch status {
+	case "paid":
+		// Valid
+		updaragedStatus = "cooking"
+	case "cooking":
+		updaragedStatus = "served"
+	case "served":
+		updaragedStatus = "confirmed"
+	default:
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	id, err := app.readIDParam(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	_, err = app.models.Pesanan.GetPesananByIDAndStatus(id, status)
+	if err != nil {
+		switch {
+		case errors.Is(err, data.ErrRecordNotFound):
+			app.notFoundResponse(w, r)
+		default:
+			app.serverErrorResponse(w, r, err)
+		}
+		return
+	}
+
+	ctx := r.Context()
+	tx, err := app.models.Pesanan.DB.BeginTx(ctx, nil)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+
+	err = app.models.Pesanan.Update(ctx, tx, id, updaragedStatus)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	err = app.models.Pesanan.InsertStatusTimelineTX(
+		ctx,
+		tx,
+		id,
+		updaragedStatus,
+		"kitchen",
+	)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// fmt.Println(updaragedStatus)
+
+	http.Redirect(
+		w,
+		r,
+		fmt.Sprintf("/staff/pesanan/%s", updaragedStatus),
+		http.StatusSeeOther,
+	)
 }

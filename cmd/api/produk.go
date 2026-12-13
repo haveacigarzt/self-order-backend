@@ -461,7 +461,6 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 }
 
 func (app *application) updateGambarProdukHandler(w http.ResponseWriter, r *http.Request) {
-	fmt.Println("test")
 	idProduk, err := app.readIDParam(r)
 	if err != nil {
 		app.notFoundResponse(w, r)

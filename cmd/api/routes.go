@@ -59,7 +59,8 @@ func (app *application) routes() http.Handler {
 	router.HandlerFunc(http.MethodPost, "/admin/grup-produk/:id", app.updateGrupProdukHandler)
 
 	// staff
-	router.HandlerFunc(http.MethodGet, "/staff", app.staffMainHandler)
+	router.HandlerFunc(http.MethodGet, "/staff/pesanan/:status", app.staffMainHandler)
+	router.HandlerFunc(http.MethodPatch, "/staff/pesanan/:status/:id", app.staffUpdateStatusHandler)
 
 	router.HandlerFunc(http.MethodPost, "/v1/users", app.registerUserHandler)
 	router.HandlerFunc(http.MethodPut, "/v1/users/activated", app.activateUserHandler)

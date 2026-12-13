@@ -561,6 +561,38 @@ func (m PesananModel) GetPesananByID(id int64, token string) (*Pesanan, error) {
 	return &pesanan, nil
 }
 
+func (m PesananModel) GetPesananByIDAndStatus(id int64, status string) (*Pesanan, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT id, total_amount, status, nama_pemesan
+		FROM pesanan
+		WHERE id = $1
+		AND status = $2
+	`
+
+	var pesanan Pesanan
+
+	err := m.DB.QueryRowContext(ctx, query, id, status).Scan(
+		&pesanan.ID,
+		&pesanan.TotalAmount,
+		&pesanan.Status,
+		&pesanan.NamaPemesan,
+	)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return nil, ErrRecordNotFound
+		default:
+			return nil, err
+		}
+	}
+
+	return &pesanan, nil
+}
+
 func (m PesananModel) ListPesananByIDTransaksi(token string, statusExclude string) (*[]Pesanan, error) {
 	query := `
         SELECT id, no_meja, status, total_amount, nama_pemesan, created_at, catatan
@@ -599,7 +631,7 @@ func (m PesananModel) ListPesananByIDTransaksi(token string, statusExclude strin
 	return &pesanan, nil
 }
 
-func (m PesananModel) ListPesanan() ([]Pesanan, error) {
+func (m PesananModel) ListPesanan(status string) ([]Pesanan, error) {
 	query := `
         SELECT
             p.id,
@@ -617,11 +649,11 @@ func (m PesananModel) ListPesanan() ([]Pesanan, error) {
         FROM pesanan p
         LEFT JOIN status_timeline st
             ON st.pesanan_id = p.id
-        WHERE p.status IN ('paid', 'cooking', 'served')
-        ORDER BY p.created_at DESC, st.created_at ASC
+        WHERE p.status = $1
+        ORDER BY p.updated_at ASC, st.created_at ASC
     `
 
-	rows, err := m.DB.Query(query)
+	rows, err := m.DB.Query(query, status)
 	if err != nil {
 		return nil, err
 	}
@@ -782,7 +814,7 @@ func (m PesananModel) DeletePesananProduk(produkId int64, pesananId int64) error
 func (m PesananModel) Update(ctx context.Context, tx *sql.Tx, pesananId int64, status string) error {
 	query := `
         UPDATE pesanan
-        SET status = $1
+        SET status = $1, updated_at = NOW()
         WHERE id = $2
     `
 
@@ -803,10 +835,37 @@ func (m PesananModel) Update(ctx context.Context, tx *sql.Tx, pesananId int64, s
 	return nil
 }
 
+func (m PesananModel) UpdateStatus(pesananId int64, status string) error {
+	query := `
+        UPDATE pesanan
+        SET status = $1, updated_at = NOW()
+        WHERE id = $2
+    `
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	result, err := m.DB.ExecContext(ctx, query, status, pesananId)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return ErrRecordNotFound
+	}
+
+	return nil
+}
+
 func (m PesananModel) UpdateKetTx(ctx context.Context, tx *sql.Tx, pesananId int64, nama string, email string) error {
 	query := `
         UPDATE pesanan
-        SET nama_pemesan = $1, email_pemesan = $2
+        SET nama_pemesan = $1, email_pemesan = $2, updated_at = NOW()
         WHERE id = $3
     `
 
@@ -919,10 +978,11 @@ func (m PesananModel) InsertStatusTimelineTX(
 	tx *sql.Tx,
 	pesananID int64,
 	status string,
+	actor string,
 ) error {
 	query := `
-        INSERT INTO status_timeline (pesanan_id, status)
-        VALUES ($1, $2)
+        INSERT INTO status_timeline (pesanan_id, status, actor_type)
+        VALUES ($1, $2, $3)
     `
 
 	_, err := tx.ExecContext(
@@ -930,6 +990,7 @@ func (m PesananModel) InsertStatusTimelineTX(
 		query,
 		pesananID,
 		status,
+		actor,
 	)
 
 	return err
