@@ -734,6 +734,75 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		return
 	}
 
+	if paymentSuccess {
+		produkList, _, err := app.models.Produk.GetAll()
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		// Kumpulkan ID produk
+		produkIDs := make([]int64, 0, len(produkList))
+
+		for _, produk := range produkList {
+			produkIDs = append(produkIDs, produk.ID)
+		}
+
+		// Ambil seluruh gambar sekaligus
+		gambarMap, err := app.models.Gambar.GetAllByProdukIDs(produkIDs)
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		pesanan, err := app.models.Pesanan.GetPesananByIDOnly(pembayaran.PesananID)
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		pesanan.TotalAmountFormatted = formatRupiah(decimal.NewFromFloat(pesanan.TotalAmount))
+
+		for j := range pesanan.StatusTimeline {
+			pesanan.StatusTimeline[j].CreatedAtFormatted =
+				pesanan.StatusTimeline[j].CreatedAt.Format("02/01/2006 - 15:04")
+		}
+
+		for j := range pesanan.PesananProduk {
+			pesanan.QtyItems += pesanan.PesananProduk[j].Produk.Qty
+
+			// Masukkan gambar ke setiap produk
+			pesanan.PesananProduk[j].Produk.Gambar = buildProdukGambar(
+				gambarMap[pesanan.PesananProduk[j].Produk.ID],
+			)
+		}
+
+		countPesanan, err := app.models.Pesanan.CountPesanan()
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		htmlCard, err := app.renderToString("pesanan-card", pesanan)
+		if err != nil {
+			app.logger.Error("gagal render pesanan card", "error", err)
+			return
+		}
+
+		message, marshalErr := json.Marshal(map[string]any{
+			"type":          "new_order",
+			"html":          htmlCard,
+			"count_pesanan": countPesanan,
+		})
+
+		if marshalErr == nil {
+			app.hub.Publish(message)
+		} else {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+	}
+
 	// fmt.Printf("%+v\n", pembayaran)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -831,10 +900,11 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 		app.badRequestResponse(w, r, errors.New("transaction  pending on payment"))
 		return
 	}
-	// pesanan.Status = "paid"
-	pesanan.Status = "cooking"
-	// pesanan.Status = "served"
-	// pesanan.Status = "confirmed"
+
+	for j := range pesanan.StatusTimeline {
+		pesanan.StatusTimeline[j].CreatedAtFormatted = formatTanggalIndonesia(pesanan.StatusTimeline[j].CreatedAt)
+	}
+	pesanan.TotalAmountFormatted = formatRupiah(decimal.NewFromFloat(pesanan.TotalAmount))
 
 	pesananProduk, err := app.models.Pesanan.GetPesananProdukByPesananID(pesanan.ID)
 	if err != nil {
@@ -868,13 +938,13 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 		"CSRFToken":     nosurf.Token(r),
 	}
 
-	result, err := json.MarshalIndent(pesananProduk, "", "  ")
-	if err != nil {
-		log.Println(err)
-		return
-	}
+	// result, err := json.MarshalIndent(pesanan, "", "  ")
+	// if err != nil {
+	// 	log.Println(err)
+	// 	return
+	// }
 
-	fmt.Println(string(result))
+	// fmt.Println(string(result))
 
 	templateName := "pesanan"
 

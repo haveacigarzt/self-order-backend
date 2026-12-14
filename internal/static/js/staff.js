@@ -75,7 +75,7 @@ const openModal = (pesanan) => {
               </div>
               <div class="flex-6">
                 <div class="truncate">
-                  ${el.produk.nama}
+                  ${el.produk.qty} &times; ${el.produk.nama}
                 </div>
                 <div class="text-sm italic font-light">
                   <i class="fa-regular fa-note-sticky"></i>
@@ -88,6 +88,7 @@ const openModal = (pesanan) => {
             </div>
           </label>`;
   });
+
   pesanan_produk_list_container.innerHTML = pesanan_produk_list;
 
   modal.classList.remove("hidden");
@@ -117,16 +118,26 @@ const closeModal = () => {
   }, 200);
 };
 
-document.querySelectorAll(".card-pesanan").forEach((el) => {
-  el.addEventListener("click", () => {
-    try {
-      const encoded = el.dataset.pesanan;
-      const pesanan = JSON.parse(atob(encoded));
-      openModal(pesanan);
-    } catch (error) {
-      console.error("Gagal membaca data produk:", error);
-    }
-  });
+const pesanan_list = document.getElementById("pesanan_list");
+const produkList = document.getElementById("produk-list");
+
+produkList.addEventListener("click", (e) => {
+  const el = e.target.closest(".card-pesanan");
+
+  if (!el || !produkList.contains(el)) return;
+  console.log("clicked");
+
+  try {
+    const encoded = el.dataset.pesanan;
+
+    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+
+    const pesanan = JSON.parse(new TextDecoder().decode(bytes));
+
+    openModal(pesanan);
+  } catch (error) {
+    console.error("Gagal membaca data pesanan:", error);
+  }
 });
 
 document.getElementById("close-modal").addEventListener("click", closeModal);
@@ -155,6 +166,9 @@ modalContent.addEventListener("submit", async (e) => {
   e.preventDefault();
   konfirmasi_button.disabled = true;
   try {
+    // console.log(
+    //   `/staff/pesanan/${selectedPesanan.status}/${selectedPesanan.id}`,
+    // );
     const response = await fetch(
       `/staff/pesanan/${selectedPesanan.status}/${selectedPesanan.id}`,
       {
@@ -167,7 +181,6 @@ modalContent.addEventListener("submit", async (e) => {
     if (!response.ok) {
       throw new Error("Gagal memperbarui status pesanan");
     }
-    // Berhasil
     console.log("Status pesanan berhasil diperbarui");
     // Tutup modal
     closeModal();
@@ -179,5 +192,96 @@ modalContent.addEventListener("submit", async (e) => {
     alert(error.message || "Terjadi kesalahan");
   } finally {
     konfirmasi_button.disabled = false;
+  }
+});
+
+// Audio
+const bell = new Audio("/static/sounds/bell.wav");
+const select = new Audio("/static/sounds/select.wav");
+bell.volume = 0.9;
+select.volume = 0.9;
+
+let audioEnabled = false;
+
+const audioModal = document.getElementById("audio-modal");
+const activateButton = document.getElementById("aktifkan-notifikasi");
+
+const countPaid = document.getElementById("count_paid");
+
+activateButton.addEventListener("click", async () => {
+  try {
+    // Aktivasi audio melalui interaksi pengguna
+    bell.muted = true;
+    await select.play();
+
+    bell.pause();
+    bell.currentTime = 0;
+    bell.muted = false;
+
+    audioEnabled = true;
+
+    // Tutup modal setelah audio berhasil diaktifkan
+    audioModal.classList.add("hidden");
+  } catch (error) {
+    console.error("Gagal mengaktifkan audio:", error);
+  }
+});
+
+// WS
+const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+
+const socket = new WebSocket(`${protocol}//${window.location.host}/ws/staff`);
+
+socket.addEventListener("open", () => {
+  console.log("WebSocket connected");
+});
+
+// WebSocket notification
+socket.addEventListener("message", async (event) => {
+  const data = JSON.parse(event.data);
+
+  if (data.type === "new_order") {
+    if (audioEnabled) {
+      try {
+        bell.currentTime = 0;
+        await bell.play();
+      } catch (error) {
+        console.error("Gagal memainkan suara:", error);
+      }
+    }
+    pesanan_list.insertAdjacentHTML("beforeend", data.html);
+    countPaid.textContent = data.count_pesanan.Paid;
+  }
+});
+
+socket.addEventListener("close", () => {
+  console.log("WebSocket disconnected");
+  // bikin modal paksa user reload manual
+});
+
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest(".staff-nav-el");
+
+  if (!el) return;
+
+  try {
+    const url = el.dataset.url;
+
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    produkList.innerHTML = data.html;
+  } catch (error) {
+    console.error("Gagal mengambil pesanan:", error);
   }
 });

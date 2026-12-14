@@ -29,8 +29,8 @@ type Pesanan struct {
 	Status               PesananStatus    `json:"status"`
 	IDTransaksi          *string          `json:"id_transaksi"`
 	TotalAmount          float64          `json:"total_amount"`
-	TotalAmountFormatted string           `json:"total_amount_formatted,omitempty"`
-	CreatedAtFormatted   string           `json:"created_at_formatted,omitempty"`
+	TotalAmountFormatted string           `json:"total_amount_formatted"`
+	CreatedAtFormatted   string           `json:"created_at_formatted"`
 	NamaPemesan          *string          `json:"nama_pemesan"`
 	EmailPemesan         *string          `json:"email_pemesan"`
 	CreatedAt            time.Time        `json:"created_at"`
@@ -46,6 +46,12 @@ type StatusTimeline struct {
 	Status             string
 	CreatedAt          time.Time
 	CreatedAtFormatted string
+}
+
+type CountPesanan struct {
+	Paid    int32
+	Cooking int32
+	Served  int32
 }
 
 type PesananProduk struct {
@@ -528,37 +534,168 @@ func (m PesananModel) GetPesananByID(id int64, token string) (*Pesanan, error) {
 	defer cancel()
 
 	query := `
-		SELECT id, total_amount, status, nama_pemesan
-		FROM pesanan
-		WHERE id = $1
-		AND id_transaksi LIKE $2 || '-%'
-		AND status != 'pending_payment'
-	`
+        SELECT
+            p.id,
+            p.no_meja,
+            p.status,
+            p.id_transaksi,
+            p.total_amount,
+            p.nama_pemesan,
+            p.email_pemesan,
+            p.catatan,
+            p.created_at,
+            p.updated_at,
+            st.status,
+            st.created_at
+        FROM pesanan p
+        LEFT JOIN status_timeline st
+            ON st.pesanan_id = p.id
+        WHERE p.id = $1
+            AND p.id_transaksi LIKE $2 || '-%'
+            AND p.status != 'pending_payment'
+        ORDER BY st.created_at ASC
+    `
 
-	// fmt.Println("ID:", id)
-	// fmt.Println("TOKEN:", token)
-
-	// fmt.Printf("Query: %s\n", query)
+	rows, err := m.DB.QueryContext(ctx, query, id, token)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 
 	var pesanan Pesanan
+	found := false
 
-	err := m.DB.QueryRowContext(ctx, query, id, token).Scan(
-		&pesanan.ID,
-		&pesanan.TotalAmount,
-		&pesanan.Status,
-		&pesanan.NamaPemesan,
-	)
+	for rows.Next() {
+		var timelineStatus sql.NullString
+		var timelineCreatedAt sql.NullTime
 
-	if err != nil {
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			return nil, ErrRecordNotFound
-		default:
+		err := rows.Scan(
+			&pesanan.ID,
+			&pesanan.NoMeja,
+			&pesanan.Status,
+			&pesanan.IDTransaksi,
+			&pesanan.TotalAmount,
+			&pesanan.NamaPemesan,
+			&pesanan.EmailPemesan,
+			&pesanan.Catatan,
+			&pesanan.CreatedAt,
+			&pesanan.UpdatedAt,
+			&timelineStatus,
+			&timelineCreatedAt,
+		)
+		if err != nil {
 			return nil, err
+		}
+
+		found = true
+
+		if timelineStatus.Valid && timelineCreatedAt.Valid {
+			pesanan.StatusTimeline = append(
+				pesanan.StatusTimeline,
+				StatusTimeline{
+					Status:    timelineStatus.String,
+					CreatedAt: timelineCreatedAt.Time,
+				},
+			)
 		}
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if !found {
+		return nil, ErrRecordNotFound
+	}
+
 	return &pesanan, nil
+}
+
+func (m PesananModel) GetPesananByIDOnly(id int64) (*Pesanan, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+        SELECT
+            p.id,
+            p.no_meja,
+            p.status,
+            p.id_transaksi,
+            p.total_amount,
+            p.nama_pemesan,
+            p.email_pemesan,
+            p.catatan,
+            p.created_at,
+            p.updated_at,
+            st.status,
+            st.created_at
+        FROM pesanan p
+        LEFT JOIN status_timeline st
+            ON st.pesanan_id = p.id
+        WHERE p.id = $1
+        ORDER BY st.created_at ASC
+    `
+
+	rows, err := m.DB.QueryContext(ctx, query, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var p Pesanan
+	found := false
+
+	for rows.Next() {
+		var timelineStatus sql.NullString
+		var timelineCreatedAt sql.NullTime
+
+		err := rows.Scan(
+			&p.ID,
+			&p.NoMeja,
+			&p.Status,
+			&p.IDTransaksi,
+			&p.TotalAmount,
+			&p.NamaPemesan,
+			&p.EmailPemesan,
+			&p.Catatan,
+			&p.CreatedAt,
+			&p.UpdatedAt,
+			&timelineStatus,
+			&timelineCreatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		found = true
+
+		if timelineStatus.Valid && timelineCreatedAt.Valid {
+			p.StatusTimeline = append(
+				p.StatusTimeline,
+				StatusTimeline{
+					Status:    timelineStatus.String,
+					CreatedAt: timelineCreatedAt.Time,
+				},
+			)
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if !found {
+		return nil, ErrRecordNotFound
+	}
+
+	produk, err := m.GetPesananProduk(p.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	p.PesananProduk = produk
+
+	return &p, nil
 }
 
 func (m PesananModel) GetPesananByIDAndStatus(id int64, status string) (*Pesanan, error) {
@@ -722,6 +859,32 @@ func (m PesananModel) ListPesanan(status string) ([]Pesanan, error) {
 	}
 
 	return pesananList, nil
+}
+
+func (m PesananModel) CountPesanan() (CountPesanan, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT
+			COUNT(*) FILTER (WHERE status = 'paid'),
+			COUNT(*) FILTER (WHERE status = 'cooking'),
+			COUNT(*) FILTER (WHERE status = 'served')
+		FROM pesanan
+	`
+
+	var result CountPesanan
+
+	err := m.DB.QueryRowContext(ctx, query).Scan(
+		&result.Paid,
+		&result.Cooking,
+		&result.Served,
+	)
+	if err != nil {
+		return CountPesanan{}, err
+	}
+
+	return result, nil
 }
 
 func (m PesananModel) GetPesananProduk(pesananID int64) ([]PesananProduk, error) {

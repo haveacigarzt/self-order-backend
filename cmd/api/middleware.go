@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"expvar"
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -301,6 +303,19 @@ func (mw *metricsResponseWriter) Write(b []byte) (int, error) {
 
 func (mw *metricsResponseWriter) Unwrap() http.ResponseWriter {
 	return mw.wrapped
+}
+
+func (mw *metricsResponseWriter) Hijack() (
+	net.Conn,
+	*bufio.ReadWriter,
+	error,
+) {
+	hijacker, ok := mw.wrapped.(http.Hijacker)
+	if !ok {
+		return nil, nil, errors.New("http.Hijacker unsupported")
+	}
+
+	return hijacker.Hijack()
 }
 
 func (app *application) metrics(next http.Handler) http.Handler {

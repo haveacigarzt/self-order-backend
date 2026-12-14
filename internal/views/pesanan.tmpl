@@ -32,7 +32,7 @@
             >
               <i class="fa-solid fa-arrow-left"></i>
             </button>
-            <h2 class="text-lg font-semibold">Status pesanan</h2>
+            <h2 class="text-lg font-semibold">Status pesanan (ID: {{ .Pesanan.ID }})</h2>
           </div>
           <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
           <!-- Main -->
@@ -83,7 +83,13 @@
                 class="{{if eq .Pesanan.Status "paid"}} bg-blue-200 {{else}} bg-gray-100 {{end}} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 shadow -ml-14"
               >
                 <p class="font-semibold">Pesanan Diterima</p>
-                <p class="text-sm">08 Des 2026 • 14:55</p>
+                <p class="text-sm">
+                  {{ range .Pesanan.StatusTimeline }}
+                    {{ if eq .Status "paid" }}
+                      {{ .CreatedAtFormatted }}
+                    {{ end }}
+                  {{ end }}
+                </p>
                 <p class="text-sm">
                   Pembayaran telah kami terima.
                 </p>
@@ -121,7 +127,13 @@
                   <p class="text-sm text-gray-500">	Menunggu pesanan mulai disiapkan.</p>
                 {{ else }}
                   <p class="font-semibold">Sedang Disiapkan</p>
-                  <p class="text-sm">08 Des 2026 • 14:55</p>
+                  <p class="text-sm">
+                    {{ range .Pesanan.StatusTimeline }}
+                      {{ if eq .Status "cooking" }}
+                        {{ .CreatedAtFormatted }}
+                      {{ end }}
+                    {{ end }}
+                  </p>
                   <p class="text-sm">
                     Pesanan sedang dipersiapkan oleh tim kami.
                   </p>
@@ -156,12 +168,18 @@
                 class="{{if eq .Pesanan.Status "served"}} bg-violet-200 shadow {{end}} {{ if eq .Pesanan.Status "confirmed"}} bg-gray-100 shadow{{end}} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 -ml-14"
               >
                 {{ if or (eq .Pesanan.Status "served") (eq .Pesanan.Status "confirmed") }}
-                <p class="font-semibold">Siap Disajikan</p>
-                <p class="text-sm">08 Des 2026 • 14:55</p>
-                <p class="text-sm">Pesanan akan segera diantar ke meja Anda.</p>
-                {{ else }}
-                <p class="font-semibold text-gray-500">Siap Disajikan</p>
-                <p class="text-sm text-gray-500">Menunggu pesanan selesai disiapkan.</p>
+                  <p class="font-semibold">Siap Disajikan</p>
+                  <p class="text-sm">
+                    {{ range .Pesanan.StatusTimeline }}
+                      {{ if eq .Status "served" }}
+                        {{ .CreatedAtFormatted }}
+                      {{ end }}
+                    {{ end }}
+                  </p>
+                  <p class="text-sm">Pesanan akan segera diantar ke meja Anda.</p>
+                  {{ else }}
+                  <p class="font-semibold text-gray-500">Siap Disajikan</p>
+                  <p class="text-sm text-gray-500">Menunggu pesanan selesai disiapkan.</p>
                 {{ end }}
               </div>
             </div>
@@ -192,12 +210,18 @@
                 }} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 -ml-14"
               >
                 {{ if eq .Pesanan.Status "confirmed"}}
-                <p class="font-semibold">Pesanan Selesai</p>
-                <p class="text-sm">08 Des 2026 • 14:55</p>
-                <p class="text-sm">Terima kasih, selamat menikmati!</p>
-                {{ else }}
-                <p class="font-semibold text-gray-500">Pesanan Selesai</p>
-                <p class="text-sm text-gray-500">	Menunggu pesanan siap disajikan.</p>
+                  <p class="font-semibold">Pesanan Selesai</p>
+                  <p class="text-sm">
+                    {{ range .Pesanan.StatusTimeline }}
+                      {{ if eq .Status "confirmed" }}
+                        {{ .CreatedAtFormatted }}
+                      {{ end }}
+                    {{ end }}
+                  </p>
+                  <p class="text-sm">Terima kasih, selamat menikmati!</p>
+                  {{ else }}
+                  <p class="font-semibold text-gray-500">Pesanan Selesai</p>
+                  <p class="text-sm text-gray-500">	Menunggu pesanan siap disajikan.</p>
                 {{ end }}
               </div>
             </div>
@@ -218,7 +242,7 @@
                   </div>
                   <div class="">
                     <small>No. Antrian</small>
-                    <h2 class="font-semibold -mt-1">{{.NomorMeja}}</h2>
+                    <h2 class="font-semibold -mt-1">17</h2>
                   </div>
                 </div>
               </div>

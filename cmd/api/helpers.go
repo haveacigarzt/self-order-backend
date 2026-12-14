@@ -275,6 +275,22 @@ func (app *application) render(
 	return nil
 }
 
+func (app *application) renderToString(page string, data any) (string, error) {
+	ts, ok := app.templateCache[page]
+	if !ok {
+		return "", fmt.Errorf("template %s tidak ditemukan", page)
+	}
+
+	buf := new(bytes.Buffer)
+
+	err := ts.ExecuteTemplate(buf, page, data)
+	if err != nil {
+		return "", err
+	}
+
+	return buf.String(), nil
+}
+
 func generateRandomString() (string, error) {
 	bytes := make([]byte, 32) // 256-bit
 
@@ -330,6 +346,8 @@ func newTemplateCache() (map[string]*template.Template, error) {
 		"./internal/views/cart.tmpl",
 		"./internal/views/pembayaran.tmpl",
 		"./internal/views/pesanan.tmpl",
+		"./internal/views/pesanan-card.tmpl",
+		"./internal/views/pesanan-card-list.tmpl",
 		"./internal/views/pesanan-list.tmpl",
 	)
 	if err != nil {
@@ -353,6 +371,8 @@ func newTemplateCache() (map[string]*template.Template, error) {
 	cache["cart"] = ts
 	cache["pembayaran"] = ts
 	cache["pesanan"] = ts
+	cache["pesanan-card"] = ts
+	cache["pesanan-card-list"] = ts
 	cache["pesanan-list"] = ts
 
 	return cache, nil
@@ -453,4 +473,23 @@ func stringPtr(s string) *string {
 func hasCSRFCookie(r *http.Request) bool {
 	_, err := r.Cookie("csrf_token")
 	return err == nil
+}
+
+func isFetch(r *http.Request) bool {
+	return r.Header.Get("X-Requested-With") == "XMLHttpRequest"
+}
+
+func formatTanggalIndonesia(t time.Time) string {
+	bulan := [...]string{
+		"Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+		"Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+	}
+
+	return fmt.Sprintf(
+		"%02d %s %d • %s",
+		t.Day(),
+		bulan[t.Month()-1],
+		t.Year(),
+		t.Format("15:04"),
+	)
 }

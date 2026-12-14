@@ -36,16 +36,16 @@ func (app *application) routes() http.Handler {
 	// router.HandlerFunc(http.MethodGet, "/v1/produk", app.requireActivatedUser(app.listProdukHandler))
 
 	router.HandlerFunc(http.MethodGet, "/meja/:nomor_meja", app.listProdukHandler)
+	router.HandlerFunc(http.MethodPost, "/meja/:nomor_meja", app.addPesananHandler)
+	router.HandlerFunc(http.MethodDelete, "/meja/:nomor_meja/:id", app.removePesananHandler)
 	router.HandlerFunc(http.MethodGet, "/meja/:nomor_meja/cart", app.showCartHandler)
 	router.HandlerFunc(http.MethodGet, "/meja/:nomor_meja/pembayaran", app.showPembayaranHandler)
 	router.HandlerFunc(http.MethodPost, "/meja/:nomor_meja/pembayaran", app.createPembayaranHandler)
 	router.HandlerFunc(http.MethodGet, "/meja/:nomor_meja/pesanan", app.listPesananHandler)
 	router.HandlerFunc(http.MethodGet, "/meja/:nomor_meja/pesanan/:id", app.showPesananHandler)
 
+	// midtrans
 	router.HandlerFunc(http.MethodPost, "/webhook/midtrans", app.midtransNotificationHandler)
-
-	router.HandlerFunc(http.MethodPost, "/meja/:nomor_meja", app.addPesananHandler)
-	router.HandlerFunc(http.MethodDelete, "/meja/:nomor_meja/:id", app.removePesananHandler)
 
 	// admin
 	router.HandlerFunc(http.MethodPost, "/admin/produk", app.createProdukHandler)
@@ -59,8 +59,12 @@ func (app *application) routes() http.Handler {
 	router.HandlerFunc(http.MethodPost, "/admin/grup-produk/:id", app.updateGrupProdukHandler)
 
 	// staff
-	router.HandlerFunc(http.MethodGet, "/staff/pesanan/:status", app.staffMainHandler)
+	router.HandlerFunc(http.MethodGet, "/staff/pesanan", app.staffMainHandler)
+	router.HandlerFunc(http.MethodGet, "/staff/pesanan/:status", app.staffMainFetchHandler)
 	router.HandlerFunc(http.MethodPatch, "/staff/pesanan/:status/:id", app.staffUpdateStatusHandler)
+
+	// ws
+	router.HandlerFunc(http.MethodGet, "/ws/staff", app.hub.ServeWS)
 
 	router.HandlerFunc(http.MethodPost, "/v1/users", app.registerUserHandler)
 	router.HandlerFunc(http.MethodPut, "/v1/users/activated", app.activateUserHandler)
@@ -69,5 +73,6 @@ func (app *application) routes() http.Handler {
 
 	router.Handler(http.MethodGet, "/debug/vars", expvar.Handler())
 
+	// return app.metrics(app.recoverPanic(app.enableCORS(app.rateLimit(app.csrf(app.authenticate(router))))))
 	return app.metrics(app.recoverPanic(app.enableCORS(app.rateLimit(app.csrf(app.authenticate(router))))))
 }

@@ -1,0 +1,83 @@
+{{ define "pesanan-card" }}
+<div class="p-3 border border-gray-300 rounded-lg bg-white shadow-sm flex gap-3 card-pesanan cursor-pointer" data-pesanan="{{ . | toJSON}}">
+  
+  <!-- Informasi Pesanan -->
+  <div class="flex-[2] min-w-0 informasi-pesanan">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-x-3 gap-y-4">
+
+      <div class="min-w-0">
+        <small>Pesanan ID</small>
+        <p>{{ .ID }}</p>
+      </div>
+
+      <div class="md:col-span-2 min-w-0">
+        <small>Waktu {{ if eq .Status "paid" }}Bayar{{ else if eq .Status "cooking"}}Disiapkan{{else if eq .Status "served"}}Siap Diantar{{else}}Dikonfirmasi{{ end }}</small>
+        {{ range .StatusTimeline }}
+          {{ if eq .Status $.Status }}
+            <p>{{ .CreatedAtFormatted }}</p>
+          {{ end }}
+        {{ end }}
+      </div>
+
+      <div class="min-w-0">
+        <small>Nama Pemesan</small>
+        <p class="-mt-1 truncate" title="{{ .NamaPemesan }}">
+          {{ .NamaPemesan }}
+        </p>
+      </div>
+
+      <div class="min-w-0">
+        <small>Nomor Meja</small>
+        <p>{{ .NoMeja }}</p>
+      </div>
+
+      <div class="min-w-0">
+        <small>Total Amount</small>
+        <p>{{ .TotalAmountFormatted }}</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Daftar Produk -->
+  <div class="flex-[5] min-w-0 ps-3 border-l border-gray-300 grid grid-cols-2 md:grid-cols-5 items-start gap-3">
+    {{ range .PesananProduk }}
+      <div class="rounded-lg shadow-md bg-white produk-card relative">
+          <div class="flex gap-2">
+            <div class="flex-2">
+              {{ if (index .Produk.Gambar 0).FilePath }}
+                  <img
+                      src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
+                      alt=""
+                      class="aspect-square object-cover rounded-tl-lg"
+                  >
+                  {{ else }}
+                  <img
+                      src="/static/img/placeholder.svg"
+                      alt="Placeholder"
+                      class="aspect-square object-cover rounded-tl-lg"
+                  >
+              {{ end }}
+            </div>
+            <div class="flex-3">
+              <p>
+                Qty: {{ .Produk.Qty }}
+              </p>
+            </div>
+          </div>
+          <div class="p-2 min-w-0">
+            <p class="whitespace-normal break-words">
+              {{ .Produk.Nama }}
+            </p>
+
+            <small class="block whitespace-normal break-words text-gray-500">
+              <i class="fa-regular fa-note-sticky"></i>
+              {{ .Produk.Catatan }}
+            </small>
+          </div>
+      </div>
+    {{ end }}
+  </div>
+
+</div>
+{{ end }}

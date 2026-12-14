@@ -3,8 +3,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
-	"log"
 	"net/http"
 
 	"github.com/justinas/nosurf"
@@ -14,6 +12,107 @@ import (
 )
 
 func (app *application) staffMainHandler(w http.ResponseWriter, r *http.Request) {
+	status := "paid"
+
+	var input struct {
+		Nama string
+		data.Filters
+	}
+
+	v := validator.New()
+
+	qs := r.URL.Query()
+
+	input.Nama = app.readString(qs, "nama", "")
+
+	input.Filters.Page = app.readInt(qs, "page", 1, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 50, v)
+
+	input.Filters.Sort = app.readString(qs, "sort", "id")
+	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
+
+	if data.ValidateFilters(v, input.Filters); !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
+		return
+	}
+
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// Kumpulkan ID produk
+	produkIDs := make([]int64, 0, len(produkList))
+
+	for _, produk := range produkList {
+		produkIDs = append(produkIDs, produk.ID)
+	}
+
+	// Ambil seluruh gambar sekaligus
+	gambarMap, err := app.models.Gambar.GetAllByProdukIDs(produkIDs)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	pesanan, err := app.models.Pesanan.ListPesanan(status)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	for i := range pesanan {
+		for j := range pesanan[i].StatusTimeline {
+			pesanan[i].StatusTimeline[j].CreatedAtFormatted = formatTanggalIndonesia(pesanan[i].StatusTimeline[j].CreatedAt)
+		}
+		pesanan[i].TotalAmountFormatted = formatRupiah(decimal.NewFromFloat(pesanan[i].TotalAmount))
+		for j := range pesanan[i].PesananProduk {
+			pesanan[i].QtyItems += pesanan[i].PesananProduk[j].Produk.Qty
+
+			// Masukkan gambar ke setiap produk
+			pesanan[i].PesananProduk[j].Produk.Gambar = buildProdukGambar(
+				gambarMap[pesanan[i].PesananProduk[j].Produk.ID],
+			)
+		}
+	}
+
+	countPesanan, err := app.models.Pesanan.CountPesanan()
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	viewData := map[string]any{
+		"Pesanan":      pesanan,
+		"CSRFToken":    nosurf.Token(r),
+		"Status":       status,
+		"CountPesanan": countPesanan,
+	}
+
+	// result, err := json.MarshalIndent(pesanan, "", "  ")
+	// if err != nil {
+	// 	log.Println(err)
+	// 	return
+	// }
+
+	// fmt.Println(string(result))
+
+	templateName := "staff-main"
+
+	err = app.render(w, r, http.StatusOK, templateName, viewData)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+}
+
+func (app *application) staffMainFetchHandler(w http.ResponseWriter, r *http.Request) {
+	if !isFetch(r) {
+		app.notFoundResponse(w, r)
+		return
+	}
+
 	status, err := app.readStringParam(r, "status")
 	if err != nil {
 		app.notFoundResponse(w, r)
@@ -78,8 +177,7 @@ func (app *application) staffMainHandler(w http.ResponseWriter, r *http.Request)
 
 	for i := range pesanan {
 		for j := range pesanan[i].StatusTimeline {
-			pesanan[i].StatusTimeline[j].CreatedAtFormatted =
-				pesanan[i].StatusTimeline[j].CreatedAt.Format("02/01/2006 - 15:04")
+			pesanan[i].StatusTimeline[j].CreatedAtFormatted = formatTanggalIndonesia(pesanan[i].StatusTimeline[j].CreatedAt)
 		}
 		pesanan[i].TotalAmountFormatted = formatRupiah(decimal.NewFromFloat(pesanan[i].TotalAmount))
 		for j := range pesanan[i].PesananProduk {
@@ -92,26 +190,47 @@ func (app *application) staffMainHandler(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	viewData := map[string]any{
-		"Pesanan":   pesanan,
-		"CSRFToken": nosurf.Token(r),
-		"Status":    status,
-	}
-
-	result, err := json.MarshalIndent(pesanan, "", "  ")
-	if err != nil {
-		log.Println(err)
-		return
-	}
-
-	fmt.Println(string(result))
-
-	templateName := "staff-main"
-
-	err = app.render(w, r, http.StatusOK, templateName, viewData)
+	countPesanan, err := app.models.Pesanan.CountPesanan()
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
+	}
+
+	// viewData := map[string]any{
+	// 	"Pesanan":      pesanan,
+	// 	"Status":       status,
+	// 	"CountPesanan": countPesanan,
+	// }
+
+	viewData := map[string]any{
+		"Pesanan":      pesanan,
+		"Status":       status,
+		"CountPesanan": countPesanan,
+	}
+
+	htmlList, err := app.renderToString("pesanan-card-list", viewData)
+	if err != nil {
+		app.logger.Error("gagal render pesanan card list", "error", err)
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	response, err := json.Marshal(map[string]any{
+		"html":          htmlList,
+		"count_pesanan": countPesanan,
+		"status":        status,
+	})
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+
+	_, err = w.Write(response)
+	if err != nil {
+		app.logger.Error("gagal mengirim response JSON", "error", err)
 	}
 }
 
@@ -126,7 +245,6 @@ func (app *application) staffUpdateStatusHandler(w http.ResponseWriter, r *http.
 
 	switch status {
 	case "paid":
-		// Valid
 		updaragedStatus = "cooking"
 	case "cooking":
 		updaragedStatus = "served"
@@ -190,7 +308,7 @@ func (app *application) staffUpdateStatusHandler(w http.ResponseWriter, r *http.
 	http.Redirect(
 		w,
 		r,
-		fmt.Sprintf("/staff/pesanan/%s", updaragedStatus),
+		"/staff/pesanan",
 		http.StatusSeeOther,
 	)
 }

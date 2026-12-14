@@ -1,0 +1,97 @@
+let pesanan_produk = "";
+    data.pesanan.pesanan_produk.forEach((el, index) => {
+      let img_element = "";
+      if (el.produk.gambar[0].filepath) {
+        img_element += `
+          <img
+            src="/static/uploads/${el.produk.gambar[0].filepath}"
+            alt=""
+            class="aspect-square object-cover rounded-tl-lg"
+          >
+        `;
+      } else {
+        img_element += `
+          <img
+            src="/static/img/placeholder.svg"
+            alt="Placeholder"
+            class="aspect-square object-cover rounded-tl-lg"
+          >
+        `;
+      }
+      pesanan_produk += `
+      <div class="rounded-lg shadow-md bg-white produk-card relative">
+        <div class="flex gap-2">
+          <div class="flex-2">
+            ${img_element}
+          </div>
+          <div class="flex-3">
+            <p>
+              Qty: ${el.produk.qty}
+            </p>
+          </div>
+        </div>
+        <div class="p-2 min-w-0">
+          <p class="whitespace-normal break-words">
+            ${el.produk.nama}
+          </p>
+
+          <small class="block whitespace-normal break-words text-gray-500">
+            <i class="fa-regular fa-note-sticky"></i>
+            ${el.produk.catatan}
+          </small>
+        </div>
+      </div>
+      `;
+    });
+
+    const encodedPesanan = btoa(
+      new TextEncoder()
+        .encode(JSON.stringify(data.pesanan))
+        .reduce((data, byte) => data + String.fromCharCode(byte), ""),
+    );
+
+    const paidTimeline = data.pesanan.status_timeline.find(
+      (item) => item.Status === "paid",
+    );
+
+    const child = `
+    <div class="p-3 border border-gray-300 rounded-lg bg-white shadow-sm flex gap-3 card-pesanan cursor-pointer" data-pesanan='${encodedPesanan}'>
+      <!-- Informasi Pesanan -->
+      <div class="flex-[2] min-w-0 informasi-pesanan">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-x-3 gap-y-4">
+          <div class="min-w-0">
+            <small>Pesanan ID</small>
+            <p>${data.pesanan.id}</p>
+          </div>
+
+          <div class="md:col-span-2 min-w-0">
+            <small>Waktu Bayar</small>
+            <p>${paidTimeline.CreatedAtFormatted}</p>
+          </div>
+
+          <div class="min-w-0">
+            <small>Nama Pemesan</small>
+            <p class="-mt-1 truncate" title="${data.pesanan.nama_pemesan}">
+              ${data.pesanan.nama_pemesan}
+            </p>
+          </div>
+
+          <div class="min-w-0">
+            <small>Nomor Meja</small>
+            <p>${data.pesanan.no_meja}</p>
+          </div>
+
+          <div class="min-w-0">
+            <small>Total Amount</small>
+            <p>${data.pesanan.total_amount_formatted}</p>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Daftar Produk -->
+      <div class="flex-[5] min-w-0 ps-3 border-l border-gray-300 grid grid-cols-2 md:grid-cols-5 items-start gap-3">
+        ${pesanan_produk}
+      </div>
+    </div>
+    `;

@@ -316,6 +316,56 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters) ([]*Produk, Met
 	return produkList, metadata, nil
 }
 
+func (m ProdukModel) GetAll() ([]*Produk, Metadata, error) {
+	query := `
+		SELECT count(*) OVER(), id, created_at, nama, deskripsi, grup_id, slug, stok, harga, version
+		FROM produk
+		`
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	rows, err := m.DB.QueryContext(ctx, query)
+	if err != nil {
+		return nil, Metadata{}, err
+	}
+
+	defer rows.Close()
+
+	totalRecords := 0
+	produkList := []*Produk{}
+
+	for rows.Next() {
+		var produk Produk
+
+		err := rows.Scan(
+			&totalRecords,
+			&produk.ID,
+			&produk.CreatedAt,
+			&produk.Nama,
+			&produk.Deskripsi,
+			&produk.GrupID,
+			&produk.Slug,
+			&produk.Stok,
+			&produk.Harga,
+			&produk.Version,
+		)
+		if err != nil {
+			return nil, Metadata{}, err
+		}
+
+		produkList = append(produkList, &produk)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, Metadata{}, err
+	}
+
+	metadata := calculateMetadata(totalRecords, 0, 1)
+
+	return produkList, metadata, nil
+}
+
 func (m ProdukModel) GetAllGrupProduk() ([]*ProdukGroup, error) {
 	query := `
     SELECT

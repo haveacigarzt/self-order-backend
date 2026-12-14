@@ -35,7 +35,20 @@
   color: var(--color-primary);
 }
 
-#nav-container a.active {
+#nav-container a,
+#nav-container button {
+  box-shadow:
+    rgba(50, 50, 93, 0.25) 0px 2px 5px -1px,
+    rgba(0, 0, 0, 0.3) 0px 1px 3px -1px;
+}
+
+#nav-container a,
+#nav-container button {
+  background-color: white;
+}
+
+#nav-container a.active,
+#nav-container button.active {
   background-color: var(--color-primary);
   color: white;
   border-color: var(--color-primary);
@@ -96,6 +109,21 @@ button:focus-visible {
   padding: 0.25rem;
   border-radius: 9999px;
   background-color: #ef4444;
+  color: #ffffff;
+  font-weight: 700;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-family: sans-serif;
+}
+
+.badge-notification {
+  position: absolute;
+  top: -0.2rem;
+  right: -0.2rem;
+  padding: 0.3rem;
+  border-radius: 9999px;
+  background-color: #ff0000;
   color: #ffffff;
   font-weight: 700;
   align-items: center;
@@ -237,7 +265,8 @@ button:focus-visible {
   background-color: var(--color-primary);
 }
 
-.card-pesanan p {
+.card-pesanan p,
+#modal_ket p {
   font-weight: 500;
   font-size: 10pt;
 }
@@ -246,7 +275,8 @@ button:focus-visible {
   margin-top: -0.25rem;
 }
 
-.card-pesanan small {
+.card-pesanan small,
+#modal_ket small {
   color: gray;
   font-style: italic;
 }

@@ -24,6 +24,7 @@ import (
 	"selforder.pramana.net/internal/data"
 	"selforder.pramana.net/internal/mailer"
 	"selforder.pramana.net/internal/vcs"
+	"selforder.pramana.net/internal/websocket"
 )
 
 // Make version a variable (rather than a constant) and set its value to vcs.Version().
@@ -73,6 +74,7 @@ type application struct {
 	mailer         mailer.Mailer
 	templateCache  map[string]*template.Template
 	midtransClient coreapi.Client
+	hub            *websocket.Hub
 }
 
 func main() {
@@ -164,6 +166,10 @@ func main() {
 		midtrans.Sandbox,
 	)
 
+	hub := websocket.NewHub()
+
+	go hub.Run()
+
 	app := &application{
 		config:         cfg,
 		logger:         logger,
@@ -171,6 +177,7 @@ func main() {
 		mailer:         mailer.New(cfg.smtp.host, cfg.smtp.port, cfg.smtp.username, cfg.smtp.password, cfg.smtp.sender),
 		templateCache:  templateCache,
 		midtransClient: midtransClient,
+		hub:            hub,
 	}
 
 	// Call app.serve() to start the server.

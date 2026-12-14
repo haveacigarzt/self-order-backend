@@ -6,10 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{.CSRFToken}}">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-
-    <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" crossorigin="anonymous"></script>
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="icon" href="/static/img/favicon.ico" type="image/x-icon">
     
     <link rel="stylesheet" href="/static/css/custom.css">
     <title>Daftar Pesanan</title>
@@ -36,7 +35,7 @@
         </div>
       </div>
     </header>
-    <main class="bg-neutral-100 min-h-screen px-5 pb-23">
+    <main class="bg-neutral-100 min-h-screen px-5 pb-23" id="staff_main">
       <div id="produk-list">
         <nav
           id="group-nav"
@@ -45,111 +44,112 @@
           <div
               id="nav-container"
               class="flex w-full min-w-0 gap-3 justify-center py-2">
-              <a href="/staff/pesanan/paid" class="shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "paid"}}active{{end}}">
-                  PAID
-              </a>
-              <a href="/staff/pesanan/cooking" class="shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "cooking"}}active{{end}}">
-                  COOKING
-              </a>
-              <a href="/staff/pesanan/served" class="shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "served"}}active{{end}}">
-                  SERVED
-              </a>
-              <a href="/staff/pesanan/confirmed" class="shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "confirmed"}}active{{end}}">
+              <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase relative {{if eq .Status "paid"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/paid">
+                  PAID <span class="bg-gray-700 px-2 rounded text-white" id="count_paid">{{ .CountPesanan.Paid }}</span>
+                  <span class="badge-notification shadow shrink-0 h-1 w-1"></span>
+              </button>
+              <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "cooking"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/cooking">
+                  COOKING <span class="bg-gray-700 px-2 rounded text-white">{{ .CountPesanan.Cooking }}</span>
+              </button>
+              <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "served"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/served">
+                  SERVED <span class="bg-gray-700 px-2 rounded text-white">{{ .CountPesanan.Served }}</span>
+              </button>
+              <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "confirmed"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/confirmed">
                   CONFIRMED
-              </a>
+              </button>
           </div>
-      </nav>
-      <div class="flex flex-col gap-3 py-3">
-        {{ if .Pesanan }}
-          {{ range .Pesanan }}
-            <div class="p-3 border border-gray-300 rounded-lg bg-white shadow-sm flex gap-3 card-pesanan cursor-pointer" data-pesanan="{{ . | toJSON}}">
+        </nav>
+        <div class="flex flex-col gap-3 py-3" id="pesanan_list">
+          {{ if .Pesanan }}
+            {{ range .Pesanan }}
+              <div class="p-3 border border-gray-300 rounded-lg bg-white shadow-sm flex gap-3 card-pesanan cursor-pointer" data-pesanan="{{ . | toJSON}}">
 
-              <!-- Informasi Pesanan -->
-              <div class="flex-[2] min-w-0 informasi-pesanan">
-                <div class="grid grid-cols-3 gap-x-3 gap-y-4">
+                <!-- Informasi Pesanan -->
+                <div class="flex-[2] min-w-0 informasi-pesanan">
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-x-3 gap-y-4">
 
-                  <div class="min-w-0">
-                    <small>Pesanan ID</small>
-                    <p>{{ .ID }}</p>
-                  </div>
+                    <div class="min-w-0">
+                      <small>Pesanan ID</small>
+                      <p>{{ .ID }}</p>
+                    </div>
 
-                  <div class="col-span-2 min-w-0">
-                    <small>Waktu {{ if eq .Status "paid" }}Bayar{{ else if eq .Status "cooking"}}Disiapkan{{else if eq .Status "served"}}Siap Diantar{{else}}Dikonfirmasi{{ end }}</small>
-                    {{ range .StatusTimeline }}
-                      {{ if eq .Status $.Status }}
-                        <p>{{ .CreatedAtFormatted }}</p>
+                    <div class="md:col-span-2 min-w-0">
+                      <small>Waktu {{ if eq .Status "paid" }}Bayar{{ else if eq .Status "cooking"}}Disiapkan{{else if eq .Status "served"}}Siap Diantar{{else}}Dikonfirmasi{{ end }}</small>
+                      {{ range .StatusTimeline }}
+                        {{ if eq .Status $.Status }}
+                          <p>{{ .CreatedAtFormatted }}</p>
+                        {{ end }}
                       {{ end }}
-                    {{ end }}
-                  </div>
+                    </div>
 
-                  <div class="min-w-0">
-                    <small>Nama Pemesan</small>
-                    <p class="-mt-1 truncate" title="{{ .NamaPemesan }}">
-                      {{ .NamaPemesan }}
-                    </p>
-                  </div>
+                    <div class="min-w-0">
+                      <small>Nama Pemesan</small>
+                      <p class="-mt-1 truncate" title="{{ .NamaPemesan }}">
+                        {{ .NamaPemesan }}
+                      </p>
+                    </div>
 
-                  <div class="min-w-0">
-                    <small>Nomor Meja</small>
-                    <p>{{ .NoMeja }}</p>
-                  </div>
+                    <div class="min-w-0">
+                      <small>Nomor Meja</small>
+                      <p>{{ .NoMeja }}</p>
+                    </div>
 
-                  <div class="min-w-0">
-                    <small>Total Amount</small>
-                    <p>{{ .TotalAmountFormatted }}</p>
-                  </div>
+                    <div class="min-w-0">
+                      <small>Total Amount</small>
+                      <p>{{ .TotalAmountFormatted }}</p>
+                    </div>
 
+                  </div>
                 </div>
-              </div>
 
-              <!-- Daftar Produk -->
-              <div class="flex-[5] min-w-0 ps-3 border-l border-gray-300 grid grid-cols-5 gap-3">
-                {{ range .PesananProduk }}
-                  <div class="rounded-lg shadow-md bg-white produk-card relative">
-                      <div class="flex gap-2">
-                        <div class="flex-2">
-                          {{ if (index .Produk.Gambar 0).FilePath }}
-                              <img
-                                  src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
-                                  alt=""
-                                  class="aspect-square object-cover rounded-tl-lg"
-                              >
-                              {{ else }}
-                              <img
-                                  src="/static/img/placeholder.svg"
-                                  alt="Placeholder"
-                                  class="aspect-square object-cover rounded-tl-lg"
-                              >
-                          {{ end }}
+                <!-- Daftar Produk -->
+                <div class="flex-[5] min-w-0 ps-3 border-l border-gray-300 grid grid-cols-2 md:grid-cols-5 items-start gap-3">
+                  {{ range .PesananProduk }}
+                    <div class="rounded-lg shadow-md bg-white produk-card relative">
+                        <div class="flex gap-2">
+                          <div class="flex-2">
+                            {{ if (index .Produk.Gambar 0).FilePath }}
+                                <img
+                                    src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
+                                    alt=""
+                                    class="aspect-square object-cover rounded-tl-lg"
+                                >
+                                {{ else }}
+                                <img
+                                    src="/static/img/placeholder.svg"
+                                    alt="Placeholder"
+                                    class="aspect-square object-cover rounded-tl-lg"
+                                >
+                            {{ end }}
+                          </div>
+                          <div class="flex-3">
+                            <p>
+                              Qty: {{ .Produk.Qty }}
+                            </p>
+                          </div>
                         </div>
-                        <div class="flex-3">
-                          <p>
-                            Qty: {{ .Produk.Qty }}
+                        <div class="p-2 min-w-0">
+                          <p class="whitespace-normal break-words">
+                            {{ .Produk.Nama }}
                           </p>
+
+                          <small class="block whitespace-normal break-words text-gray-500">
+                            <i class="fa-regular fa-note-sticky"></i>
+                            {{ .Produk.Catatan }}
+                          </small>
                         </div>
-                      </div>
-                      <div class="p-2 min-w-0">
-                        <p class="whitespace-normal break-words">
-                          {{ .Produk.Nama }}
-                        </p>
+                    </div>
+                  {{ end }}
+                </div>
 
-                        <small class="block whitespace-normal break-words text-gray-500">
-                          <i class="fa-regular fa-note-sticky"></i>
-                          {{ .Produk.Catatan }}
-                        </small>
-                      </div>
-                  </div>
-                {{ end }}
               </div>
-
-            </div>
+            {{ end }}
+          {{ else }}
+              <div class="py-10 text-center text-gray-500">
+                <p>Pesanan dengan status <span class="italic">{{ .Status }}</span> belum ada.</p>
+              </div>
           {{ end }}
-        {{ else }}
-            <div class="py-10 text-center text-gray-500">
-              <p>Pesanan dengan status <span class="italic">{{ .Status }}</span> belum ada.</p>
-            </div>
-        {{ end }}
-      </div>
+        </div>
       </div>
       {{template "back-to-top" .}}
     </main>
@@ -211,19 +211,45 @@
         class="w-full max-w-md rounded-xl bg-white shadow-xl opacity-0 scale-95 transition-all duration-200 ease-out"
       >
         <!-- Header -->
-        <div class="flex items-center justify-between p-4">
+        <div class="flex items-center justify-between p-4 pb-1">
           <h2 class="text-lg font-semibold">Update status ke <span class="italic">{{ if eq .Status "paid" }}Cooking{{ else if eq .Status "cooking"}}Served{{else if eq .Status "served"}}Confirmed{{ end }}</span> (Pesanan ID: <span id="pesanan_id_title"></span>)</h2>
 
           <button
             id="close-modal"
+            type="button"
             class="text-gray-500 hover:text-black text-xl"
           >
             &times;
           </button>
         </div>
-
         <!-- Body -->
         <div class="px-4 pb-2">
+          <div class="grid grid-cols-2 mb-2" id="modal_ket">
+            <div class="border-r border-b border-gray-300 px-2 py-1">
+              <small>Nama Pemesan</small>
+              <p class="-mt-1 truncate" title="Rian">
+                Rian
+              </p>
+            </div>
+            <div class="border-b border-gray-300 px-2 py-1">
+              <small>Nama Pemesan</small>
+              <p class="-mt-1 truncate" title="Rian">
+                Rian
+              </p>
+            </div>
+            <div class="border-r border-gray-300 px-2 py-1">
+              <small>Nama Pemesan</small>
+              <p class="-mt-1 truncate" title="Rian">
+                Rian
+              </p>
+            </div>
+            <div class="px-2 py-1">
+              <small>Nama Pemesan</small>
+              <p class="-mt-1 truncate" title="Rian">
+                Rian
+              </p>
+            </div>
+          </div>
           <div class="border border-gray-300 rounded-lg mb-3" id="pesanan_produk_list_container">
             
           </div>
@@ -235,6 +261,7 @@
           <button
             id="cancel-modal"
             class="rounded-lg border border-gray-300 px-4 py-2"
+            type="button"
           >
             Batal
           </button>
@@ -245,6 +272,34 @@
         </div>
       </div>
     </form>
+    <div
+        id="audio-modal"
+        class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm"
+    >
+        <div class="bg-white w-[90%] max-w-sm rounded-2xl p-6 text-center shadow-xl">
+            <div class="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-primary/10">
+                <i class="fa-solid fa-bell text-primary text-2xl"></i>
+            </div>
+
+            <h2 class="text-lg font-bold mb-2">
+                Aktifkan Suara Notifikasi
+            </h2>
+
+            <p class="text-sm text-gray-500 mb-6">
+                Aktifkan suara agar kamu mendapatkan pemberitahuan
+                ketika pesanan baru masuk.
+            </p>
+
+            <button
+                id="aktifkan-notifikasi"
+                type="button"
+                class="w-full rounded-lg bg-primary px-4 py-3 font-semibold text-white transition active:scale-95"
+            >
+                <i class="fa-solid fa-volume-high mr-2"></i>
+                Aktifkan Suara
+            </button>
+        </div>
+    </div>
   </body>
   <script src="/static/js/staff.js">
   </script>
