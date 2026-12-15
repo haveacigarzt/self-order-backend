@@ -251,6 +251,11 @@ socket.addEventListener("message", async (event) => {
     }
     pesanan_list.insertAdjacentHTML("beforeend", data.html);
     countPaid.textContent = data.count_pesanan.Paid;
+    Toast.show({
+      type: "info",
+      title: "Informasi",
+      message: `Ada pesanan baru (ID: ${data.pesanan_id})`,
+    });
   }
 });
 
@@ -283,5 +288,40 @@ document.addEventListener("click", async (e) => {
     produkList.innerHTML = data.html;
   } catch (error) {
     console.error("Gagal mengambil pesanan:", error);
+    Toast.show({
+      type: "error",
+      title: "Gagal!",
+      message: "Terjadi kesalahan saat mengambil data.",
+    });
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Control") {
+    // Close your modal here
+    // Toast.show({
+    //   type: "success",
+    //   title: "Berhasil!",
+    //   message: "Produk berhasil ditambahkan.",
+    // });
+    Toast.show({
+      type: "error",
+      title: "Gagal!",
+      message: "Terjadi kesalahan saat menyimpan data.",
+    });
+    // Toast.show({
+    //   type: "warning",
+    //   message: "Stok produk hampir habis.",
+    // });
+    // Toast.show({
+    //   type: "info",
+    //   title: "Informasi",
+    //   message: "Ada pesanan baru.",
+    // });
+    // Toast.show({
+    //   type: "success",
+    //   message: "Status pesanan diperbarui.",
+    //   duration: 5000,
+    // });
   }
 });

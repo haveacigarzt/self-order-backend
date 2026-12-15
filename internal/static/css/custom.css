@@ -4,6 +4,12 @@
   --color-primary: rgb(35, 187, 48);
   --color-secondary: rgba(35, 187, 48, 0.1);
   --color-tertiary: #15803d;
+  --color-yellow-200: oklch(94.5% 0.129 101.54);
+  --color-yellow-300: oklch(90.5% 0.182 98.111);
+  --color-blue-200: oklch(88.2% 0.059 254.128);
+  --color-blue-300: oklch(80.9% 0.105 251.813);
+  --color-violet-200: oklch(89.4% 0.057 293.283);
+  --color-violet-300: oklch(81.1% 0.111 293.571);
 }
 
 .bg-primary {
@@ -279,4 +285,46 @@ button:focus-visible {
 #modal_ket small {
   color: gray;
   font-style: italic;
+}
+
+@keyframes yellow-pulse {
+  0%,
+  100% {
+    background-color: var(--color-yellow-200);
+  }
+  50% {
+    background-color: var(--color-yellow-300);
+  }
+}
+
+.animate-yellow-pulse {
+  animation: yellow-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes blue-pulse {
+  0%,
+  100% {
+    background-color: var(--color-blue-200);
+  }
+  50% {
+    background-color: var(--color-blue-300);
+  }
+}
+
+.animate-blue-pulse {
+  animation: blue-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes violet-pulse {
+  0%,
+  100% {
+    background-color: var(--color-violet-200);
+  }
+  50% {
+    background-color: var(--color-violet-300);
+  }
+}
+
+.animate-violet-pulse {
+  animation: violet-pulse 1.5s ease-in-out infinite;
 }

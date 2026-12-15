@@ -1,0 +1,192 @@
+{{define "pesanan-status"}}
+<!-- Paid -->
+<div class="flex items-start">
+  <div class="relative shrink-0 flex flex-col items-center z-10">
+    <div
+      class="{{if eq .Status "paid"}} animate-blue-pulse{{else}} bg-gray-100 {{end}} rounded-full p-2"
+    >
+      <div class="bg-blue-400 rounded-full p-3">
+        <img
+          src="/static/img/input.png"
+          alt=""
+          class="w-8 h-8 object-contain"
+        />
+      </div>
+    </div>
+
+    {{ if eq .Status "paid"}}
+    <div class="w-0.5 h-8.5 bg-gray-400 -mt-2"></div>
+    {{ else }}
+    <div class="w-0.5 h-8.5 bg-green-500 -mt-2"></div>
+    {{ end }}
+  </div>
+
+  <div
+    class="{{if eq .Status "paid"}} bg-blue-200 {{else}} bg-gray-100 {{end}} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 shadow -ml-14"
+  >
+    <p class="font-semibold">Pesanan Diterima</p>
+    <p class="text-sm">
+      {{ range .StatusTimeline }}
+        {{ if eq .Status "paid" }}
+          {{ .CreatedAtFormatted }}
+        {{ end }}
+      {{ end }}
+    </p>
+    <p class="text-sm">
+      Pembayaran telah kami terima.
+    </p>
+  </div>
+</div>
+<!-- Cooking -->
+<div class="flex items-start">
+  <div class="relative shrink-0 flex flex-col items-center z-10">
+    <div
+      class="{{if eq .Status "cooking"}} animate-yellow-pulse {{end}} {{ if or (eq .Status "served") (eq .Status "confirmed")  }} bg-gray-100 {{end}} rounded-full p-2"
+    >
+      <div
+      class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full {{ if eq .Status "paid" }}bg-gray-400{{else}} bg-green-500 {{ end }} z-20"
+    ></div>
+      <div class="{{ if eq .Status "paid" }}bg-gray-300{{else}} bg-yellow-400 {{end}} rounded-full p-3">
+        <img
+          src="{{ if eq .Status "paid" }}/static/img/chef-muted.png{{else}}/static/img/chef.png{{end}}"
+          alt=""
+          class="w-8 h-8 object-contain"
+        />
+      </div>
+    </div>
+    {{ if or (eq .Status "served") (eq .Status "confirmed")  }}
+    <div class="w-0.5 h-8.5 bg-green-500 -mt-2"></div>
+    {{ else }}
+    <div class="w-0.5 h-8.5 bg-gray-400 -mt-2"></div>
+    {{ end }}
+  </div>
+
+  <div
+    class="{{if eq .Status "cooking"}}bg-yellow-200 shadow{{end}} {{ if or (eq .Status "served") (eq .Status "confirmed")  }} bg-gray-100 shadow {{end}} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 -ml-14"
+  >
+    {{ if eq .Status "paid" }}
+      <p class="font-semibold text-gray-500">Sedang Disiapkan</p>
+      <p class="text-sm text-gray-500">	Menunggu pesanan mulai disiapkan.</p>
+    {{ else }}
+      <p class="font-semibold">Sedang Disiapkan</p>
+      <p class="text-sm">
+        {{ range .StatusTimeline }}
+          {{ if eq .Status "cooking" }}
+            {{ .CreatedAtFormatted }}
+          {{ end }}
+        {{ end }}
+      </p>
+      <p class="text-sm">
+        Pesanan sedang dipersiapkan oleh tim kami.
+      </p>
+    {{ end }}
+    
+  </div>
+</div>
+<!-- Served -->
+<div class="flex items-start">
+  <div class="relative shrink-0 flex flex-col items-center z-10">
+    <div
+      class="{{if eq .Status "served"}} animate-violet-pulse {{end}} {{ if eq .Status "confirmed"}} bg-gray-100 {{end}} rounded-full p-2"
+    >
+      <div
+      class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full {{ if or (eq .Status "served") (eq .Status "confirmed") }} bg-green-500 {{else}} bg-gray-400 {{ end }} z-20"
+    ></div>
+      <div class="{{ if or (eq .Status "served") (eq .Status "confirmed") }} bg-violet-400 {{else}}bg-gray-300 {{end}} rounded-full p-3">
+        <img
+          src="{{ if or (eq .Status "served") (eq .Status "confirmed") }}/static/img/serving-dish.png{{else}}/static/img/serving-dish-muted.png{{end}}"
+          alt=""
+          class="w-8 h-8 object-contain"
+        />
+      </div>
+    </div>
+    {{ if eq .Status "confirmed"}}
+    <div class="w-0.5 h-8.5 bg-green-500 -mt-2"></div>
+    {{ else }}
+    <div class="w-0.5 h-8.5 bg-gray-400 -mt-2"></div>
+    {{ end }}
+  </div>
+  <div
+    class="{{if eq .Status "served"}} bg-violet-200 shadow {{end}} {{ if eq .Status "confirmed"}} bg-gray-100 shadow{{end}} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 -ml-14"
+  >
+    {{ if or (eq .Status "served") (eq .Status "confirmed") }}
+      <p class="font-semibold">Siap Disajikan</p>
+      <p class="text-sm">
+        {{ range .StatusTimeline }}
+          {{ if eq .Status "served" }}
+            {{ .CreatedAtFormatted }}
+          {{ end }}
+        {{ end }}
+      </p>
+      <p class="text-sm">Pesanan akan segera diantar ke meja Anda.</p>
+      {{ else }}
+      <p class="font-semibold text-gray-500">Siap Disajikan</p>
+      <p class="text-sm text-gray-500">Menunggu pesanan selesai disiapkan.</p>
+    {{ end }}
+  </div>
+</div>
+<!-- Confirmed -->
+<div class="flex items-start">
+  <div class="relative shrink-0 flex flex-col items-center z-10">
+    <div
+      class="{{if eq .Status "confirmed"}}bg-green-200 rounded-full{{end}} p-2"
+    >
+    
+    <div
+      class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full {{ if eq .Status "confirmed" }}bg-green-500{{else}}bg-gray-400{{ end }} z-20"
+    ></div>
+      <div
+        class="{{if eq .Status "confirmed"}}bg-green-400{{else}}bg-gray-300{{end}} rounded-full p-3"
+      >
+        <img
+          src="/static/img/read.png"
+          alt=""
+          class="w-8 h-8 object-contain"
+        />
+      </div>
+    </div>
+  </div>
+  <div
+    class="{{if eq .Status "confirmed"}}bg-green-200 shadow{{
+      end
+    }} relative z-0 flex-1 rounded-r-lg rounded-l-2xl ps-14 p-2 -ml-14"
+  >
+    {{ if eq .Status "confirmed"}}
+      <p class="font-semibold">Pesanan Selesai</p>
+      <p class="text-sm">
+        {{ range .StatusTimeline }}
+          {{ if eq .Status "confirmed" }}
+            {{ .CreatedAtFormatted }}
+          {{ end }}
+        {{ end }}
+      </p>
+      <p class="text-sm">Terima kasih, selamat menikmati!</p>
+      {{ else }}
+      <p class="font-semibold text-gray-500">Pesanan Selesai</p>
+      <p class="text-sm text-gray-500">	Menunggu pesanan siap disajikan.</p>
+    {{ end }}
+  </div>
+</div>
+{{ if ne .Status "confirmed" }}
+  <div class="flex p-2 rounded-lg bg-gray-50 border border-gray-300 mt-4">
+    <div class="border-r-primary pe-3 flex flex-1">
+      <div class="my-auto">
+        <i class="fa-solid fa-hourglass text-2xl me-2"></i>
+      </div>
+      <div class="">
+        <small>Estimasi Waktu</small>
+        <h2 class="font-semibold -mt-1"><i class="fa-solid fa-plus-minus"></i> 15 menit lagi</h2>
+      </div>
+    </div>
+    <div class="ps-3 flex me-2">
+      <div class="flex-1 my-auto">
+        <i class="fa-solid fa-list-ol text-2xl me-2"></i>
+      </div>
+      <div class="">
+        <small>No. Antrian</small>
+        <h2 class="font-semibold -mt-1">17</h2>
+      </div>
+    </div>
+  </div>
+{{ end }}
+{{end}}

@@ -11,11 +11,17 @@
       </div>
 
       <div class="md:col-span-2 min-w-0">
-        <small>Waktu {{ if eq .Status "paid" }}Bayar{{ else if eq .Status "cooking"}}Disiapkan{{else if eq .Status "served"}}Siap Diantar{{else}}Dikonfirmasi{{ end }}</small>
+        <small>Status Timeline</small>
         {{ range .StatusTimeline }}
-          {{ if eq .Status $.Status }}
-            <p>{{ .CreatedAtFormatted }}</p>
-          {{ end }}
+            {{ if ne .Status "pending_payment" }}
+            <div class="flex -mt-[0.25rem]">
+              <div class="flex-3 text-[10pt] font-[500]">{{ if eq .Status "paid" }}Paid{{ else if eq .Status "cooking"}}Cooking{{else if eq .Status "served"}}Served{{else}}Confirmed{{ end }}</div>
+              <div class="flex-7 text-[10pt] font-[500]">
+                <span class="me-1">:</span>
+                {{ .CreatedAtFormatted }}
+              </div>
+            </div>
+            {{ end }}
         {{ end }}
       </div>
 

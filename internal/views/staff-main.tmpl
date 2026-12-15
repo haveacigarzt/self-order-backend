@@ -37,121 +37,9 @@
     </header>
     <main class="bg-neutral-100 min-h-screen px-5 pb-23" id="staff_main">
       <div id="produk-list">
-        <nav
-          id="group-nav"
-          class="sticky top-0 z-50 -mx-5 bg-neutral-100 px-5 border-b border-gray-300"
-      >
-          <div
-              id="nav-container"
-              class="flex w-full min-w-0 gap-3 justify-center py-2">
-              <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase relative {{if eq .Status "paid"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/paid">
-                  PAID <span class="bg-gray-700 px-2 rounded text-white" id="count_paid">{{ .CountPesanan.Paid }}</span>
-                  <span class="badge-notification shadow shrink-0 h-1 w-1"></span>
-              </button>
-              <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "cooking"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/cooking">
-                  COOKING <span class="bg-gray-700 px-2 rounded text-white">{{ .CountPesanan.Cooking }}</span>
-              </button>
-              <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "served"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/served">
-                  SERVED <span class="bg-gray-700 px-2 rounded text-white">{{ .CountPesanan.Served }}</span>
-              </button>
-              <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "confirmed"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/confirmed">
-                  CONFIRMED
-              </button>
-          </div>
-        </nav>
-        <div class="flex flex-col gap-3 py-3" id="pesanan_list">
-          {{ if .Pesanan }}
-            {{ range .Pesanan }}
-              <div class="p-3 border border-gray-300 rounded-lg bg-white shadow-sm flex gap-3 card-pesanan cursor-pointer" data-pesanan="{{ . | toJSON}}">
-
-                <!-- Informasi Pesanan -->
-                <div class="flex-[2] min-w-0 informasi-pesanan">
-                  <div class="grid grid-cols-1 md:grid-cols-3 gap-x-3 gap-y-4">
-
-                    <div class="min-w-0">
-                      <small>Pesanan ID</small>
-                      <p>{{ .ID }}</p>
-                    </div>
-
-                    <div class="md:col-span-2 min-w-0">
-                      <small>Waktu {{ if eq .Status "paid" }}Bayar{{ else if eq .Status "cooking"}}Disiapkan{{else if eq .Status "served"}}Siap Diantar{{else}}Dikonfirmasi{{ end }}</small>
-                      {{ range .StatusTimeline }}
-                        {{ if eq .Status $.Status }}
-                          <p>{{ .CreatedAtFormatted }}</p>
-                        {{ end }}
-                      {{ end }}
-                    </div>
-
-                    <div class="min-w-0">
-                      <small>Nama Pemesan</small>
-                      <p class="-mt-1 truncate" title="{{ .NamaPemesan }}">
-                        {{ .NamaPemesan }}
-                      </p>
-                    </div>
-
-                    <div class="min-w-0">
-                      <small>Nomor Meja</small>
-                      <p>{{ .NoMeja }}</p>
-                    </div>
-
-                    <div class="min-w-0">
-                      <small>Total Amount</small>
-                      <p>{{ .TotalAmountFormatted }}</p>
-                    </div>
-
-                  </div>
-                </div>
-
-                <!-- Daftar Produk -->
-                <div class="flex-[5] min-w-0 ps-3 border-l border-gray-300 grid grid-cols-2 md:grid-cols-5 items-start gap-3">
-                  {{ range .PesananProduk }}
-                    <div class="rounded-lg shadow-md bg-white produk-card relative">
-                        <div class="flex gap-2">
-                          <div class="flex-2">
-                            {{ if (index .Produk.Gambar 0).FilePath }}
-                                <img
-                                    src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
-                                    alt=""
-                                    class="aspect-square object-cover rounded-tl-lg"
-                                >
-                                {{ else }}
-                                <img
-                                    src="/static/img/placeholder.svg"
-                                    alt="Placeholder"
-                                    class="aspect-square object-cover rounded-tl-lg"
-                                >
-                            {{ end }}
-                          </div>
-                          <div class="flex-3">
-                            <p>
-                              Qty: {{ .Produk.Qty }}
-                            </p>
-                          </div>
-                        </div>
-                        <div class="p-2 min-w-0">
-                          <p class="whitespace-normal break-words">
-                            {{ .Produk.Nama }}
-                          </p>
-
-                          <small class="block whitespace-normal break-words text-gray-500">
-                            <i class="fa-regular fa-note-sticky"></i>
-                            {{ .Produk.Catatan }}
-                          </small>
-                        </div>
-                    </div>
-                  {{ end }}
-                </div>
-
-              </div>
-            {{ end }}
-          {{ else }}
-              <div class="py-10 text-center text-gray-500">
-                <p>Pesanan dengan status <span class="italic">{{ .Status }}</span> belum ada.</p>
-              </div>
-          {{ end }}
-        </div>
+        {{template "pesanan-card-list" .}}
       </div>
-      {{template "back-to-top" .}}
+      {{template "back-to-top"}}
     </main>
     <div
       id="sidebar"
@@ -226,26 +114,26 @@
         <div class="px-4 pb-2">
           <div class="grid grid-cols-2 mb-2" id="modal_ket">
             <div class="border-r border-b border-gray-300 px-2 py-1">
-              <small>Nama Pemesan</small>
-              <p class="-mt-1 truncate" title="Rian">
+              <small>Nomor Meja</small>
+              <p class="-mt-1">
                 Rian
               </p>
             </div>
             <div class="border-b border-gray-300 px-2 py-1">
               <small>Nama Pemesan</small>
-              <p class="-mt-1 truncate" title="Rian">
+              <p class="-mt-1">
                 Rian
               </p>
             </div>
             <div class="border-r border-gray-300 px-2 py-1">
               <small>Nama Pemesan</small>
-              <p class="-mt-1 truncate" title="Rian">
+              <p class="-mt-1">
                 Rian
               </p>
             </div>
             <div class="px-2 py-1">
               <small>Nama Pemesan</small>
-              <p class="-mt-1 truncate" title="Rian">
+              <p class="-mt-1">
                 Rian
               </p>
             </div>
@@ -300,7 +188,10 @@
             </button>
         </div>
     </div>
+    {{template "toast"}}
   </body>
+  <script src="/static/js/toast.js">
+  </script>
   <script src="/static/js/staff.js">
   </script>
 </html>

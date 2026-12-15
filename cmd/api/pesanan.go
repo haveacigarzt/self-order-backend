@@ -793,6 +793,7 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 			"type":          "new_order",
 			"html":          htmlCard,
 			"count_pesanan": countPesanan,
+			"pesanan_id":    pesanan.ID,
 		})
 
 		if marshalErr == nil {
@@ -819,6 +820,70 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 	id, err := app.readIDParam(r)
 	if err != nil {
 		app.notFoundResponse(w, r)
+		return
+	}
+
+	// Ambil pesanan
+	var total decimal.Decimal
+	var totalQty uint16
+	produkQty := make(map[int64]uint16)
+	produkCatatan := make(map[int64]string)
+
+	cookie, err := r.Cookie("transaction_id")
+	if err != nil {
+		app.badRequestResponse(w, r, err)
+		return
+	}
+
+	if cookie.Value == "" {
+		app.badRequestResponse(w, r, errors.New("transaction_id cookie is empty"))
+		return
+	}
+	token := cookie.Value
+	idTransaksi := strconv.Itoa(nomorMeja) + "-" + token
+	pesanan, err := app.models.Pesanan.GetPesananByID(id, idTransaksi)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	if pesanan.Status == "pending_payment" {
+		app.badRequestResponse(w, r, errors.New("transaction  pending on payment"))
+		return
+	}
+
+	for j := range pesanan.StatusTimeline {
+		pesanan.StatusTimeline[j].CreatedAtFormatted = formatTanggalIndonesia(pesanan.StatusTimeline[j].CreatedAt)
+	}
+	pesanan.TotalAmountFormatted = formatRupiah(decimal.NewFromFloat(pesanan.TotalAmount))
+
+	if isFetch(r) {
+		// viewData := map[string]any{
+		// 	"Pesanan": pesanan,
+		// }
+
+		htmlList, err := app.renderToString("pesanan-status", pesanan)
+		if err != nil {
+			app.logger.Error("gagal render pesanan status", "error", err)
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		response, err := json.Marshal(map[string]any{
+			"html":   htmlList,
+			"status": pesanan.Status,
+		})
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+
+		_, err = w.Write(response)
+		if err != nil {
+			app.logger.Error("gagal mengirim response JSON", "error", err)
+		}
 		return
 	}
 
@@ -872,39 +937,6 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 			gambarMap[produkList[i].ID],
 		)
 	}
-
-	// Ambil pesanan
-	var total decimal.Decimal
-	var totalQty uint16
-	produkQty := make(map[int64]uint16)
-	produkCatatan := make(map[int64]string)
-
-	cookie, err := r.Cookie("transaction_id")
-	if err != nil {
-		app.badRequestResponse(w, r, err)
-		return
-	}
-
-	if cookie.Value == "" {
-		app.badRequestResponse(w, r, errors.New("transaction_id cookie is empty"))
-		return
-	}
-	token := cookie.Value
-	idTransaksi := strconv.Itoa(nomorMeja) + "-" + token
-	pesanan, err := app.models.Pesanan.GetPesananByID(id, idTransaksi)
-	if err != nil {
-		app.serverErrorResponse(w, r, err)
-		return
-	}
-	if pesanan.Status == "pending_payment" {
-		app.badRequestResponse(w, r, errors.New("transaction  pending on payment"))
-		return
-	}
-
-	for j := range pesanan.StatusTimeline {
-		pesanan.StatusTimeline[j].CreatedAtFormatted = formatTanggalIndonesia(pesanan.StatusTimeline[j].CreatedAt)
-	}
-	pesanan.TotalAmountFormatted = formatRupiah(decimal.NewFromFloat(pesanan.TotalAmount))
 
 	pesananProduk, err := app.models.Pesanan.GetPesananProdukByPesananID(pesanan.ID)
 	if err != nil {
