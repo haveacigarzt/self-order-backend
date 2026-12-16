@@ -43,9 +43,9 @@ type Pesanan struct {
 
 type StatusTimeline struct {
 	// PesananID int64
-	Status             string
-	CreatedAt          time.Time
-	CreatedAtFormatted string
+	Status             string    `json:"status"`
+	CreatedAt          time.Time `json:"created_at"`
+	CreatedAtFormatted string    `json:"created_at_formatted"`
 }
 
 type CountPesanan struct {

@@ -100,7 +100,7 @@
       >
         <!-- Header -->
         <div class="flex items-center justify-between p-4 pb-1">
-          <h2 class="text-lg font-semibold">Update status ke <span class="italic">{{ if eq .Status "paid" }}Cooking{{ else if eq .Status "cooking"}}Served{{else if eq .Status "served"}}Confirmed{{ end }}</span> (Pesanan ID: <span id="pesanan_id_title"></span>)</h2>
+          <h2 class="text-lg font-semibold">Update status ke <span class="italic" id="upgraded_status_modal">Cooking</span> (Pesanan ID: <span id="pesanan_id_title"></span>)</h2>
 
           <button
             id="close-modal"
@@ -113,28 +113,22 @@
         <!-- Body -->
         <div class="px-4 pb-2">
           <div class="grid grid-cols-2 mb-2" id="modal_ket">
-            <div class="border-r border-b border-gray-300 px-2 py-1">
-              <small>Nomor Meja</small>
-              <p class="-mt-1">
-                Rian
-              </p>
+            <div class="border-r border-b border-gray-300 px-2 py-1" id="status_timeline_modal">
+              <small>Status Timeline</small>
             </div>
             <div class="border-b border-gray-300 px-2 py-1">
-              <small>Nama Pemesan</small>
-              <p class="-mt-1">
-                Rian
+              <small>Nomor Meja</small>
+              <p class="-mt-1" id="nomor_meja_modal">
               </p>
             </div>
             <div class="border-r border-gray-300 px-2 py-1">
               <small>Nama Pemesan</small>
-              <p class="-mt-1">
-                Rian
+              <p class="-mt-1" id="nama_pemesan_modal">
               </p>
             </div>
             <div class="px-2 py-1">
-              <small>Nama Pemesan</small>
-              <p class="-mt-1">
-                Rian
+              <small>Total Amount</small>
+              <p class="-mt-1" id="total_amount_modal">
               </p>
             </div>
           </div>

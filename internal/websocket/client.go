@@ -15,8 +15,8 @@ type Client struct {
 }
 
 var allowedOrigins = map[string]bool{
-	"http://localhost:4040":                      true,
-	"https://d1da-182-11-155-139.ngrok-free.app": true,
+	"http://localhost:4040":                     true,
+	"https://779c-182-11-130-47.ngrok-free.app": true,
 }
 
 var upgrader = websocket.Upgrader{

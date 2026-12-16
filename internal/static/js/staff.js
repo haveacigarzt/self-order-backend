@@ -41,11 +41,38 @@ const pesanan_produk_list_container = document.getElementById(
   "pesanan_produk_list_container",
 );
 
+const nomor_meja_modal = document.getElementById("nomor_meja_modal");
+const nama_pemesan_modal = document.getElementById("nama_pemesan_modal");
+const total_amount_modal = document.getElementById("total_amount_modal");
+const status_timeline_modal = document.getElementById("status_timeline_modal");
+const upgraded_status_modal = document.getElementById("upgraded_status_modal");
+
 let selectedPesanan = {};
 
 const openModal = (pesanan) => {
+  if (pesanan.status == "confirmed") return;
   selectedPesanan = pesanan;
   pesanan_id_title.textContent = pesanan.id;
+  nomor_meja_modal.textContent = pesanan.no_meja;
+  nama_pemesan_modal.textContent = pesanan.nama_pemesan;
+  total_amount_modal.textContent = pesanan.total_amount_formatted;
+  let status = "";
+  pesanan.status_timeline.forEach((el) => {
+    if (el.status != "pending_payment") {
+      status += `
+      <div class="flex -mt-[0.25rem]">
+        <div class="flex-3 text-[10pt] font-[500]">${el.status == "paid" ? "Paid" : el.status == "cooking" ? "Cooking" : el.status == "served" ? "Served" : "Confirmed"}</div>
+        <div class="flex-7 text-[10pt] font-[500]">
+          <span class="me-1">:</span>
+          ${el.created_at_formatted}
+        </div>
+      </div>`;
+    }
+  });
+  status_timeline_modal.innerHTML = `
+    <small>Status Timeline</small>
+    ${status}
+  `;
   let pesanan_produk_list = "";
   pesanan.pesanan_produk.forEach((el) => {
     let img_component = "";
@@ -125,7 +152,6 @@ produkList.addEventListener("click", (e) => {
   const el = e.target.closest(".card-pesanan");
 
   if (!el || !produkList.contains(el)) return;
-  console.log("clicked");
 
   try {
     const encoded = el.dataset.pesanan;
@@ -145,10 +171,18 @@ document.getElementById("close-modal").addEventListener("click", closeModal);
 document.getElementById("cancel-modal").addEventListener("click", closeModal);
 
 // Klik area luar modal
-modal.addEventListener("click", (e) => {
-  if (e.target === modal) {
+let mouseDownOnOverlay = false;
+
+modal.addEventListener("mousedown", (e) => {
+  mouseDownOnOverlay = e.target === modal;
+});
+
+modal.addEventListener("mouseup", (e) => {
+  if (mouseDownOnOverlay && e.target === modal) {
     closeModal();
   }
+
+  mouseDownOnOverlay = false;
 });
 
 // Tombol Escape
@@ -175,13 +209,21 @@ modalContent.addEventListener("submit", async (e) => {
         method: "PATCH",
         headers: {
           "X-CSRF-Token": csrfToken,
+          "X-Requested-With": "XMLHttpRequest",
         },
       },
     );
     if (!response.ok) {
-      throw new Error("Gagal memperbarui status pesanan");
+      throw new Error(`HTTP error: ${response.status}`);
     }
-    console.log("Status pesanan berhasil diperbarui");
+
+    const data = await response.json();
+    produkList.innerHTML = data.html;
+    Toast.show({
+      type: "success",
+      title: "Berhasil update!",
+      message: `Pesanan #${data.pesanan_id} sekarang berstatus ${data.upgraded_status}`,
+    });
     // Tutup modal
     closeModal();
     if (response.redirected) {
@@ -189,7 +231,11 @@ modalContent.addEventListener("submit", async (e) => {
     }
   } catch (error) {
     console.error(error);
-    alert(error.message || "Terjadi kesalahan");
+    Toast.show({
+      type: "error",
+      title: "Gagal!",
+      message: "Terjadi kesalahan saat update data.",
+    });
   } finally {
     konfirmasi_button.disabled = false;
   }
@@ -231,6 +277,7 @@ activateButton.addEventListener("click", async () => {
 const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 
 const socket = new WebSocket(`${protocol}//${window.location.host}/ws/staff`);
+let status = "paid";
 
 socket.addEventListener("open", () => {
   console.log("WebSocket connected");
@@ -251,6 +298,12 @@ socket.addEventListener("message", async (event) => {
     }
     pesanan_list.insertAdjacentHTML("beforeend", data.html);
     countPaid.textContent = data.count_pesanan.Paid;
+    console.log("status", status);
+    if (status !== "paid") {
+      document
+        .getElementById("pesanan_baru_badge_notif")
+        .classList.remove("hidden");
+    }
     Toast.show({
       type: "info",
       title: "Informasi",
@@ -268,7 +321,7 @@ document.addEventListener("click", async (e) => {
   const el = e.target.closest(".staff-nav-el");
 
   if (!el) return;
-
+  el.disabled = true;
   try {
     const url = el.dataset.url;
 
@@ -286,6 +339,15 @@ document.addEventListener("click", async (e) => {
     const data = await response.json();
 
     produkList.innerHTML = data.html;
+    status = data.status;
+    upgraded_status_modal.textContent =
+      data.status == "paid"
+        ? "Cooking"
+        : data.status == "cooking"
+          ? "Served"
+          : data.status == "served"
+            ? "Confirmed"
+            : "";
   } catch (error) {
     console.error("Gagal mengambil pesanan:", error);
     Toast.show({
@@ -293,6 +355,8 @@ document.addEventListener("click", async (e) => {
       title: "Gagal!",
       message: "Terjadi kesalahan saat mengambil data.",
     });
+  } finally {
+    el.disabled = false;
   }
 });
 

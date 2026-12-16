@@ -1,16 +1,16 @@
 {{ define "pesanan-card" }}
-<div class="p-3 border border-gray-300 rounded-lg bg-white shadow-sm flex gap-3 card-pesanan cursor-pointer" data-pesanan="{{ . | toJSON}}">
+<div class="p-3 border border-gray-300 rounded-lg bg-white shadow-sm flex gap-3 card-pesanan {{ if ne .Status "confirmed"}} cursor-pointer {{end}}" data-pesanan="{{ . | toJSON}}">
   
   <!-- Informasi Pesanan -->
   <div class="flex-[2] min-w-0 informasi-pesanan">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-x-3 gap-y-4">
+    <div class="grid grid-cols-1 md:grid-cols-3">
 
-      <div class="min-w-0">
+      <div class="border-r border-b pe-1 pb-1 border-gray-300 min-w-0">
         <small>Pesanan ID</small>
         <p>{{ .ID }}</p>
       </div>
 
-      <div class="md:col-span-2 min-w-0">
+      <div class="border-b border-gray-300 ps-1 pb-1  md:col-span-2 min-w-0">
         <small>Status Timeline</small>
         {{ range .StatusTimeline }}
             {{ if ne .Status "pending_payment" }}
@@ -25,19 +25,19 @@
         {{ end }}
       </div>
 
-      <div class="min-w-0">
+      <div class="border-r border-gray-300 pe-1 min-w-0">
         <small>Nama Pemesan</small>
         <p class="-mt-1 truncate" title="{{ .NamaPemesan }}">
           {{ .NamaPemesan }}
         </p>
       </div>
 
-      <div class="min-w-0">
+      <div class="border-r border-gray-300 px-1 min-w-0">
         <small>Nomor Meja</small>
         <p>{{ .NoMeja }}</p>
       </div>
 
-      <div class="min-w-0">
+      <div class="ps-1 min-w-0">
         <small>Total Amount</small>
         <p>{{ .TotalAmountFormatted }}</p>
       </div>

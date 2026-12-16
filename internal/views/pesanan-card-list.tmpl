@@ -8,7 +8,7 @@
       class="flex w-full min-w-0 gap-3 justify-center py-2">
       <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase relative {{if eq .Status "paid"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/paid">
           PAID <span class="bg-gray-700 px-2 rounded text-white" id="count_paid">{{ .CountPesanan.Paid }}</span>
-          <span class="badge-notification shadow shrink-0 h-1 w-1"></span>
+          <span class="hidden badge-notification shadow shrink-0 h-1 w-1" id="pesanan_baru_badge_notif"></span>
       </button>
       <button class="staff-nav-el shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase {{if eq .Status "cooking"}} active {{else}} border border-primary {{end}}" data-url="/staff/pesanan/cooking">
           COOKING <span class="bg-gray-700 px-2 rounded text-white">{{ .CountPesanan.Cooking }}</span>
@@ -23,8 +23,11 @@
 </nav>
 <div class="flex flex-col gap-3 py-3" id="pesanan_list">
   {{ if .Pesanan }}
-    {{ range .Pesanan }}
-      {{ template "pesanan-card" . }}
+    {{ range $i, $item := .Pesanan }}
+    <div class="flex items-center gap-2">
+      {{ add $i 1 }}
+      {{ template "pesanan-card" $item }}
+    </div>
     {{ end }}
   {{ else }}
       <div class="py-10 text-center text-gray-500">
