@@ -341,8 +341,10 @@ func newTemplateCache() (map[string]*template.Template, error) {
 		"./internal/views/single-grup-produk.tmpl",
 		"./internal/views/admin-main.tmpl",
 		"./internal/views/staff-main.tmpl",
+		"./internal/views/staff-stok.tmpl",
 		"./internal/views/admin-grup-produk.tmpl",
 		"./internal/views/produk-list-admin.tmpl",
+		"./internal/views/produk-list-staff.tmpl",
 		"./internal/views/cart.tmpl",
 		"./internal/views/pembayaran.tmpl",
 		"./internal/views/pesanan.tmpl",
@@ -368,8 +370,10 @@ func newTemplateCache() (map[string]*template.Template, error) {
 	cache["single-grup-produk"] = ts
 	cache["admin-main"] = ts
 	cache["staff-main"] = ts
+	cache["staff-stok"] = ts
 	cache["admin-grup-produk"] = ts
 	cache["produk-list-admin"] = ts
+	cache["produk-list-staff"] = ts
 	cache["cart"] = ts
 	cache["pembayaran"] = ts
 	cache["pesanan"] = ts

@@ -75,3 +75,25 @@ pembayaran.addEventListener("submit", async (e) => {
     simpanButton.disabled = false;
   }
 });
+
+const expiresDiv = document.getElementById("expires_countdown");
+const expiresTime = new Date(expiresDiv.dataset.expires).getTime();
+
+const updateCountdown = () => {
+  const remaining = expiresTime - Date.now();
+
+  if (remaining <= 0) {
+    expiresDiv.innerHTML = "00:00";
+    clearInterval(countdownInterval);
+    return;
+  }
+
+  const minutes = Math.floor(remaining / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+
+  expiresDiv.innerHTML = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+};
+
+updateCountdown();
+
+const countdownInterval = setInterval(updateCountdown, 1000);

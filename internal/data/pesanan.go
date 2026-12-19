@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -69,6 +70,11 @@ type PesananProdukInput struct {
 	Quantity *int    `json:"quantity"`
 }
 
+type CartItem struct {
+	ProdukID int64
+	Quantity uint16
+}
+
 func ValidatePesananProduk(v *validator.Validator, input *PesananProdukInput) {
 	v.Check(input.ProdukID != nil, "produk_id", "harus diisi")
 	v.Check(input.ProdukID == nil || *input.ProdukID > 0, "produk_id", "harus lebih besar dari 0")
@@ -79,6 +85,19 @@ func ValidatePesananProduk(v *validator.Validator, input *PesananProdukInput) {
 	if input.Catatan != nil {
 		v.Check(len(*input.Catatan) <= 1000, "catatan", "maksimal 1000 karakter")
 	}
+}
+
+func ToCartItems(items []PesananProduk) []CartItem {
+	cartItems := make([]CartItem, 0, len(items))
+
+	for _, item := range items {
+		cartItems = append(cartItems, CartItem{
+			ProdukID: item.Produk.ID,
+			Quantity: item.Produk.Qty,
+		})
+	}
+
+	return cartItems
 }
 
 type PesananPembayaranInput struct {
@@ -1236,4 +1255,74 @@ func (m PesananModel) UpdateTotalAmountTx(
 
 	_, err := tx.ExecContext(ctx, query, pesananID)
 	return err
+}
+
+func (m ProdukModel) ReserveCartTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	pesananID int64,
+	items []CartItem,
+) (time.Time, error) {
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].ProdukID < items[j].ProdukID
+	})
+
+	// Tentukan expiration satu kali.
+	var expiresAt time.Time
+
+	err := tx.QueryRowContext(ctx, `
+        SELECT NOW() + INTERVAL '20 minutes'
+    `).Scan(&expiresAt)
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	for _, item := range items {
+		var stok int
+
+		err := tx.QueryRowContext(ctx, `
+            SELECT stok
+            FROM produk
+            WHERE id = $1
+            FOR UPDATE
+        `, item.ProdukID).Scan(&stok)
+
+		if err != nil {
+			return time.Time{}, err
+		}
+
+		var reserved int
+
+		err = tx.QueryRowContext(ctx, `
+            SELECT COALESCE(SUM(quantity), 0)
+            FROM reservasi_stok
+            WHERE produk_id = $1
+              AND status = 'active'
+              AND expires_at > NOW()
+        `, item.ProdukID).Scan(&reserved)
+
+		if err != nil {
+			return time.Time{}, err
+		}
+
+		if stok-reserved < int(item.Quantity) {
+			return time.Time{}, ErrInsufficientStock
+		}
+
+		_, err = tx.ExecContext(ctx, `
+            INSERT INTO reservasi_stok (
+                pesanan_id,
+                produk_id,
+                quantity,
+                expires_at
+            )
+            VALUES ($1, $2, $3, $4)
+        `, pesananID, item.ProdukID, item.Quantity, expiresAt)
+
+		if err != nil {
+			return time.Time{}, err
+		}
+	}
+
+	return expiresAt, nil
 }

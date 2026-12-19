@@ -154,8 +154,23 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 		fmt.Println("3")
 	}
 
+	produk, err := app.models.Produk.GetById(*input.ProdukID)
+	if err != nil {
+		switch {
+		case errors.Is(err, data.ErrRecordNotFound):
+			app.notFoundResponse(w, r)
+		default:
+			app.serverErrorResponse(w, r, err)
+		}
+		return
+	}
+
+	if *input.Quantity > int(produk.Stok) {
+		app.badRequestResponse(w, r, errors.New("stok produk tidak mencukupi"))
+		return
+	}
+
 	_, err = app.models.Pesanan.InsertOrUpdatePesananProdukTx(ctx, tx, pesananID, *input.ProdukID, *input.Quantity, *input.Catatan)
-	// fmt.Println("4")
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -320,6 +335,95 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	ctx := r.Context()
+
+	tx, err := app.models.Produk.DB.BeginTx(ctx, nil)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+
+	// 1. Lock pesanan agar request checkout bersamaan terserialisasi.
+	var status string
+
+	err = tx.QueryRowContext(ctx, `
+    SELECT status
+    FROM pesanan
+    WHERE id = $1
+    FOR UPDATE
+`, pesanan.ID).Scan(&status)
+
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// Pastikan pesanan masih menunggu pembayaran.
+	if status != "pending_payment" {
+		app.badRequestResponse(w, r, errors.New("pesanan tidak dapat dibayar"))
+		return
+	}
+
+	// 2. Periksa reservasi aktif dalam transaksi yang sama.
+	reservasi, err := app.models.ReservasiStok.GetActiveTx(
+		ctx,
+		tx,
+		pesanan.ID,
+	)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	var expires time.Time
+
+	if len(reservasi) == 0 {
+		// 3. Belum ada reservasi aktif, buat reservasi baru.
+		pesananProduk, err := app.models.Pesanan.GetPesananProduk(pesanan.ID)
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		cartItems := data.ToCartItems(pesananProduk)
+
+		expires, err = app.models.Produk.ReserveCartTx(
+			ctx,
+			tx,
+			pesanan.ID,
+			cartItems,
+		)
+		if err != nil {
+			if errors.Is(err, data.ErrInsufficientStock) {
+				app.badRequestResponse(w, r, err)
+				return
+			}
+
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+	} else {
+		// 4. Gunakan expiration reservasi yang sudah ada.
+		expires = reservasi[0].ExpiresAt
+	}
+
+	// 5. Simpan seluruh perubahan.
+	if err := tx.Commit(); err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// result, err := json.MarshalIndent(reservasi, "", "  ")
+	// if err != nil {
+	// 	log.Println(err)
+	// 	return
+	// }
+
+	// fmt.Println(pesanan.ID)
+	// fmt.Println(string(result))
+	// return
+
 	if pesanan.Status != "pending_payment" {
 		app.badRequestResponse(w, r, errors.New("transaction already paid"))
 		return
@@ -329,15 +433,8 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 		"NomorMeja": nomorMeja,
 		"Total":     formatRupiah(decimal.NewFromFloat(pesanan.TotalAmount)),
 		"CSRFToken": nosurf.Token(r),
+		"Expires":   expires,
 	}
-
-	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
-	// if err != nil {
-	// 	log.Println(err)
-	// 	return
-	// }
-
-	// fmt.Println(string(result))
 
 	templateName := "pembayaran"
 
@@ -451,6 +548,11 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 		TransactionDetails: midtrans.TransactionDetails{
 			OrderID:  orderID,
 			GrossAmt: int64(pesanan.TotalAmount),
+		},
+		Expiry: &snap.ExpiryDetails{
+			StartTime: time.Now().Format("2006-01-02 15:04:05 -0700"),
+			Unit:      "minute",
+			Duration:  15,
 		},
 		CreditCard: &snap.CreditCardDetails{
 			Secure: true,
@@ -734,8 +836,18 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		return
 	}
 
+	var inputSearch struct {
+		Nama string
+		data.Filters
+	}
+
+	inputSearch.Nama = ""
+	inputSearch.Filters.GrupID = 1
+	inputSearch.Filters.Sort = "-stok"
+	inputSearch.Filters.SortSafelist = []string{"stok", "nama", "-stok", "-nama"}
+
 	if paymentSuccess {
-		produkList, _, err := app.models.Produk.GetAll()
+		produkList, _, err := app.models.Produk.GetAll(inputSearch.Nama, inputSearch.Filters)
 		if err != nil {
 			app.serverErrorResponse(w, r, err)
 			return

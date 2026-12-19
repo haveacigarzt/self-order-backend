@@ -1,0 +1,147 @@
+{{define "staff-stok"}}
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{.CSRFToken}}">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+    
+    <link rel="stylesheet" href="/static/css/custom.css">
+    <title>Stok Produk</title>
+  </head>
+  <body class="min-h-screen">
+    <header class="bg-white px-5 py-3 border-b border-gray-300">
+      <div class="flex items-center">
+        <div class="flex-1 flex justify-start">
+          <div class="text-sm font-bold px-2 py-1 rounded-lg border border-gray-300 bg-white shadow-sm cursor-pointer" id="open-sidebar">
+            <i class="fa-solid fa-bars"></i>
+          </div>
+        </div>
+        <div class="flex-3 flex justify-center">
+          <img
+              src="/static/img/logo-white.png"
+              alt="Logo"
+              class="w-40 h-12 object-fill"
+          />
+        </div>
+        <div class="flex-1 flex justify-end">
+          <div class="text-sm font-bold px-2 py-1 rounded-lg border border-gray-300 bg-white shadow-sm">
+            Staff
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="bg-neutral-100 min-h-screen px-5 pb-23">
+      <div id="produk-list">
+        {{template "produk-list-staff" .}}
+      </div>
+       {{template "modal-produk-new" .}}
+    </main>
+    <div
+      id="sidebar"
+      class="fixed inset-0 z-50 invisible"
+    >
+      <!-- Background Overlay -->
+      <div
+        id="sidebar-overlay"
+        class="absolute inset-0 bg-black/50 opacity-0 transition-opacity duration-300"
+      ></div>
+
+      <!-- Sidebar Panel -->
+      <div
+        id="sidebar-panel"
+        class="absolute top-0 bottom-0 left-0 w-65
+              bg-white p-5
+              overflow-y-auto
+              -translate-x-full
+              transition-transform duration-300 ease-in-out"
+      >
+        <div class="flex justify-end">
+          <button
+          id="close-sidebar"
+          class="text-sm font-bold px-2 py-1 rounded-lg border border-gray-300 bg-white shadow-sm"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="mt-5 flex flex-col gap-5">
+          <a href="/staff/pesanan">
+            <div class="font-semibold font-bold p-2 rounded-lg border border-gray-300 bg-white shadow-sm">
+              <i class="fa-solid fa-boxes-stacked me-2"></i>
+              Pesanan
+            </div>
+          </a>
+          <div class="font-semibold font-bold p-2 rounded-lg border border-gray-300 bg-gray-100 opacity-70">
+            <i class="fa-solid fa-warehouse me-2"></i>
+            Stok Produk
+          </div>
+          <a href="/admin/logout">
+            <div class="font-semibold font-bold p-2 rounded-lg border border-gray-300 bg-white shadow-sm">
+              <i class="fa-solid fa-circle-left me-2"></i> Logout
+            </div>
+          </a>
+        </div>
+      </div>
+    </div>
+    <div
+      id="modal"
+      class="fixed inset-0 z-50 hidden opacity-0 items-center justify-center bg-black/50 p-4 transition-opacity duration-200 ease-out"
+    >
+      <!-- Modal Content -->
+      <form
+        id="modal-content"
+        class="w-full max-w-md rounded-xl bg-white shadow-xl opacity-0 scale-95 transition-all duration-200 ease-out"
+      >
+        <!-- Header -->
+        <div class="flex items-center justify-between p-4 pb-1">
+          <h2 class="text-lg font-semibold">Update stok produk</h2>
+          <button
+            id="close-modal"
+            type="button"
+            class="text-gray-500 hover:text-black text-xl"
+          >
+            &times;
+          </button>
+        </div>
+        <!-- Body -->
+        <div class="p-4 flex gap-3">
+          <div class="flex-1">
+            <small>Nama Produk</small>
+            <p id="nama_produk" class="font-semibold"></p>
+          </div>
+          <div class="flex-1 flex flex-col">
+            <label for="stok_produk_input">
+              <small>Stok Tersedia</small>
+            </label>
+            <input type="number" id="stok_produk_input" name="stok" class="border border-gray-300 rounded px-2 py-1">
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="flex justify-end gap-2 border-t border-gray-300 p-4">
+          <button
+            id="cancel-modal"
+            class="rounded-lg border border-gray-300 px-4 py-2"
+            type="button"
+          >
+            Batal
+          </button>
+
+          <button class="rounded-lg bg-green-600 px-4 py-2 text-white" disabled type="submit" id="konfirmasi_button">
+            Konfirmasi
+          </button>
+        </div>
+      </form>
+    </div>
+    {{template "toast"}}
+  </body>
+  <script src="/static/js/toast.js">
+  </script>
+  <script src="/static/js/staff-stok.js">
+  </script>
+</html>
+{{ end }}

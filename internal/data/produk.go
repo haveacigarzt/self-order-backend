@@ -40,6 +40,10 @@ type ProdukGroup struct {
 	Produk       []*Produk
 }
 
+type ProdukStokUpdate struct {
+	Stok uint16 `json:"stok"`
+}
+
 func ValidateProduk(v *validator.Validator, produk *Produk) {
 	v.Check(produk.GrupID != 0, "grup_id", "must be provided")
 	v.Check(produk.GrupID > 0, "grup_id", "must be a positive integer")
@@ -58,6 +62,11 @@ func ValidateProduk(v *validator.Validator, produk *Produk) {
 
 	v.Check(produk.Stok > 0, "stok", "must be a positive integer")
 	v.Check(produk.Stok <= 30000, "stok", "must not be more than 30000")
+}
+
+func ValidateProdukStokUpdate(v *validator.Validator, stok uint16) {
+	v.Check(stok > 0, "stok", "must be a positive integer")
+	v.Check(stok <= 30000, "stok", "must not be more than 30000")
 }
 
 // Define a MovieModel struct type which wraps a sql.DB connection pool.
@@ -231,6 +240,33 @@ func (m ProdukModel) Update(produk *Produk) error {
 
 }
 
+func (m ProdukModel) UpdateStok(id int64, stok uint16, version int32) error {
+	query := `
+	UPDATE produk
+	SET stok = $1, version = version + 1, updated_at = now()
+	WHERE id = $2 AND version = $3
+	RETURNING version`
+
+	args := []any{
+		stok, id, version,
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	err := m.DB.QueryRowContext(ctx, query, args...).Scan(&version)
+	if err != nil {
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return ErrEditConflict
+		default:
+			return err
+		}
+	}
+	return nil
+
+}
+
 // Add a placeholder method for deleting a specific record from the movies table.
 func (m ProdukModel) Delete(id int64) error {
 	if id < 1 {
@@ -316,16 +352,21 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters) ([]*Produk, Met
 	return produkList, metadata, nil
 }
 
-func (m ProdukModel) GetAll() ([]*Produk, Metadata, error) {
-	query := `
-		SELECT count(*) OVER(), id, created_at, nama, deskripsi, grup_id, slug, stok, harga, version
-		FROM produk
-		`
+func (m ProdukModel) GetAll(nama string, filter Filters) ([]*Produk, Metadata, error) {
+	query := fmt.Sprintf(`
+    SELECT count(*) OVER(), id, created_at, nama, deskripsi,
+           grup_id, slug, stok, harga, version
+    FROM produk
+    WHERE
+        ($1 = '' OR to_tsvector('simple', nama) @@ plainto_tsquery('simple', $1))
+        AND ($2 = 0 OR grup_id = $2)
+    ORDER BY %s %s
+`, filter.sortColumn(), filter.sortDirection())
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	rows, err := m.DB.QueryContext(ctx, query)
+	rows, err := m.DB.QueryContext(ctx, query, nama, filter.GrupID)
 	if err != nil {
 		return nil, Metadata{}, err
 	}

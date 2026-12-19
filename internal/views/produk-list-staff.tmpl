@@ -1,0 +1,53 @@
+{{define "produk-list-staff"}}
+    <nav
+        id="group-nav"
+        class="sticky top-0 z-50 -mx-5 bg-neutral-100 px-5 border-b border-gray-300"
+    >
+        <div
+            id="nav-container"
+            class="flex w-full min-w-0 gap-1 overflow-x-auto whitespace-nowrap py-2 gap-5"
+        >
+            <div class="flex items-center gap-2">
+                <label for="filter">Filter: </label>
+                <select name="filter" id="filter" class="bg-white border border-gray-300 px-2 py-1 rounded-md" onchange="refetchList()">
+                    <option value="0">Semua Grup</option>
+                    {{ range .GrupProduk }}
+                        <option value="{{ .GrupID }}" {{ if eq $.GrupID .GrupID }} selected {{end}}>{{ .GrupNama }}</option>
+                    {{ end }}
+                </select>
+            </div>
+            <div class="flex items-center gap-2">
+                <label for="sort">Sort: </label>
+                <select name="sort" id="sort" class="bg-white border border-gray-300 px-2 py-1 rounded-md" onchange="refetchList()">
+                    <option value="stok" {{ if eq .Sort "stok" }} selected {{end}}>Stok ASC</option>
+                    <option value="-stok" {{ if eq .Sort "-stok" }} selected {{end}}>Stok DESC</option>
+                    <option value="nama" {{ if eq .Sort "nama" }} selected {{end}}>Nama ASC</option>
+                    <option value="-nama" {{ if eq .Sort "-nama" }} selected {{end}}>Nama DESC</option>
+                </select>
+            </div>
+        </div>
+    </nav>
+    <div class="grid grid-cols-7 gap-4 py-2">
+        {{ range .Produk }}
+            <div class="flex flex-col gap-2 rounded-lg shadow-md p-2 bg-white produk-card relative cursor-pointer" data-produk="{{ . | toJSON}}">
+                {{ if (index .Gambar 0).FilePath }}
+                    <img
+                        src="/static/uploads/{{ (index .Gambar 0).FilePath }}"
+                        alt=""
+                        class="aspect-square object-cover rounded-lg"
+                    >
+                    {{ else }}
+                    <img
+                        src="https://placehold.co/600x400"
+                        alt="Placeholder"
+                        class="aspect-square object-cover rounded-lg"
+                    >
+                {{ end }}
+                <div>
+                    <p class="truncate font-small-semi">{{ .Nama }}</p>
+                    <p class="font-small-semi">Stok: {{ .Stok }}</p>
+                </div>
+            </div>
+        {{ end }}
+    </div>
+{{ end }}

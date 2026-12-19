@@ -63,6 +63,9 @@ func (app *application) routes() http.Handler {
 	router.HandlerFunc(http.MethodGet, "/staff/pesanan/:status", app.staffMainFetchHandler)
 	router.HandlerFunc(http.MethodPatch, "/staff/pesanan/:status/:id", app.staffUpdateStatusHandler)
 
+	router.HandlerFunc(http.MethodGet, "/staff/stok", app.staffStokHandler)
+	router.HandlerFunc(http.MethodPatch, "/staff/stok/:id", app.staffUpdateStokHandler)
+
 	// ws
 	router.HandlerFunc(http.MethodGet, "/ws/staff", app.hub.ServeWS)
 

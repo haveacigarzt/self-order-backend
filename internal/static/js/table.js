@@ -85,6 +85,7 @@ const quantityInput = document.getElementById("quantity_input");
 const notesInput = document.getElementById("notes_input");
 const hapusButton = document.getElementById("hapus_button");
 const simpanButton = document.getElementById("simpan_button");
+const modalProdukStok = document.getElementById("modal_produk_stok");
 
 const totalQuantityElement = document.getElementById("total_quantity");
 const totalAmountElement = document.getElementById("total_amount");
@@ -132,6 +133,9 @@ form.addEventListener("submit", async (e) => {
 
 // Increment
 document.getElementById("button_increment").addEventListener("click", () => {
+  if (quantity + 1 > selectedProduk.stok) {
+    return;
+  }
   quantity++;
 
   quantityElement.textContent = quantity;
@@ -202,6 +206,7 @@ function openAddMenu(produk) {
   // Isi informasi produk
   produkNama.textContent = selectedProduk.nama;
   produkDeskripsi.textContent = selectedProduk.deskripsi;
+  modalProdukStok.textContent = selectedProduk.stok;
   produkHarga.textContent = formatRupiah(selectedProduk.harga);
   if (selectedProduk.gambar[0].filepath) {
     produkThumbnail.src = `/static/uploads/${selectedProduk.gambar[0].filepath}`;

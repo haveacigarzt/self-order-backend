@@ -272,7 +272,8 @@ button:focus-visible {
 }
 
 .card-pesanan p,
-#modal_ket p {
+#modal_ket p,
+.font-small-semi {
   font-weight: 500;
   font-size: 10pt;
 }
