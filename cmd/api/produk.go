@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/justinas/nosurf"
@@ -372,9 +373,12 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 	produkQty := make(map[int64]uint16)
 	produkCatatan := make(map[int64]string)
 
+	reserved := false
+	var expires time.Time
+
 	cookie, err := r.Cookie("transaction_id")
 	if err == nil && cookie.Value != "" {
-		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksiPending(strconv.Itoa(nomorMeja)+"-"+cookie.Value, nomorMeja)
+		pesananID, pesananProduk, err := app.models.Pesanan.GetPesananProdukByIDTransaksiPending(strconv.Itoa(nomorMeja)+"-"+cookie.Value, nomorMeja)
 		if err != nil {
 			if errors.Is(err, data.ErrRecordNotFound) {
 				pesananProduk = &[]data.PesananProduk{}
@@ -404,6 +408,17 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 					}
 				}
 			}
+		}
+		// 2. Periksa reservasi aktif dalam transaksi yang sama.
+		reservasi, err := app.models.ReservasiStok.GetReservasiStokActive(pesananID)
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		if len(reservasi) != 0 {
+			reserved = true
+			expires = reservasi[0].ExpiresAt
 		}
 	} else {
 		pesananProduk = &[]data.PesananProduk{}
@@ -441,7 +456,11 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 		"Total":         formatRupiah(total),
 		"TotalQty":      totalQty,
 		"CSRFToken":     nosurf.Token(r),
+		"Reserved":      reserved,
+		"Expires":       expires,
 	}
+
+	// fmt.Println(reserved)
 
 	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
 	// if err != nil {
@@ -686,6 +705,7 @@ func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) 
 
 	// Ambil pesanan
 	var pesananProduk *[]data.PesananProduk
+	var pesananID int64
 	var total decimal.Decimal
 	var totalQty uint16
 	produkQty := make(map[int64]uint16)
@@ -693,7 +713,7 @@ func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) 
 
 	cookie, err := r.Cookie("transaction_id")
 	if err == nil && cookie.Value != "" {
-		pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksiPending(strconv.Itoa(nomorMeja)+"-"+cookie.Value, nomorMeja)
+		pesananID, pesananProduk, err = app.models.Pesanan.GetPesananProdukByIDTransaksiPending(strconv.Itoa(nomorMeja)+"-"+cookie.Value, nomorMeja)
 		if err != nil {
 			app.serverErrorResponse(w, r, err)
 			return
@@ -702,6 +722,17 @@ func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) 
 			app.badRequestResponse(w, r, errors.New("keranjang masih kosong"))
 			return
 		}
+		reservasi, err := app.models.ReservasiStok.GetReservasiStokActive(pesananID)
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		if len(reservasi) != 0 {
+			http.Redirect(w, r, fmt.Sprintf("/meja/%d", nomorMeja), http.StatusSeeOther)
+			return
+		}
+
 		for i := range *pesananProduk {
 			item := &(*pesananProduk)[i]
 			total = total.Add(item.Subtotal)

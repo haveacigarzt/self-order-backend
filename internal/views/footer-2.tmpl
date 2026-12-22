@@ -1,0 +1,43 @@
+{{define "footer-2"}}
+<div class="w-full">
+  <div class="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 mb-4">
+    <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-red-100">
+      <svg xmlns="http://www.w3.org/2000/svg" class="size-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="9" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+      </svg>
+    </div>
+  
+    <div class="min-w-0 flex-1">
+      <p class="text-sm font-medium text-red-800">
+        Batas waktu pembayaran
+      </p>
+      <p class="mt-0.5 text-xs text-red-600">
+        Harap selesaikan pembayaran sebelum waktu habis.
+      </p>
+    </div>
+  
+    <span
+      data-expires="{{.Expires}}"
+      id="expires_countdown"
+      class="shrink-0 text-xl font-bold tabular-nums text-red-700"
+    >--:--</span>
+  </div>
+  <div class="flex gap-4">
+    <div class="flex justify-between px-4 py-2 rounded border border-gray-400 grow">
+      <div>Total: </div>
+      <div>{{.Total}}</div>
+    </div>
+    <a href="/meja/{{.NomorMeja}}/pembayaran">
+      <button class="px-4 py-2 rounded bg-primary" id="cart_button">
+        <i class="fa-solid fa-paper-plane relative">
+            <span class="badge badge-1" id="total_quantity">
+              !
+            </span>
+        </i>
+        Checkout
+      </button>
+    </a>
+  </div>
+</div>
+{{end}}

@@ -430,3 +430,37 @@ button_max_image.addEventListener("click", (e) => {
 document
   .getElementById("close_image_carousel")
   .addEventListener("click", closeImageCarousel);
+
+async function fetchHalamanPembayaran() {
+  const url = `/meja/${noMeja}/pembayaranfetch`;
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+      },
+    });
+    const data = await response.json();
+    if (response.status === 409) {
+      console.log(data.message);
+      data.errors.forEach((item) => {
+        console.log("Produk:", item.nama);
+        console.log("Diminta:", item.requested);
+        console.log("Tersedia:", item.available);
+        console.log("Harus dikurangi:", item.reduce_by);
+      });
+      throw error;
+    }
+    console.log(data);
+    window.location.href = data.url;
+  } catch (error) {
+    console.error(error);
+    Toast.show({
+      type: "error",
+      title: "Stok tidak mencukupi!",
+      message:
+        "Produk yang kamu pesan saat ini tidak memiliki stok yang cukup karena sebagian stok sedang dipesan pelanggan lain.",
+    });
+  } finally {
+  }
+}

@@ -318,6 +318,12 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 	}
 
 	// Ambil pesanan
+	var pesananProduk *[]data.PesananProduk
+	var total decimal.Decimal
+	var totalQty uint16
+	produkQty := make(map[int64]uint16)
+	produkCatatan := make(map[int64]string)
+
 	cookie, err := r.Cookie("transaction_id")
 	if err != nil {
 		app.badRequestResponse(w, r, err)
@@ -332,6 +338,179 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 	pesanan, err := app.models.Pesanan.GetPesananByIDTransaksiPending(strconv.Itoa(nomorMeja) + "-" + cookie.Value)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// fmt.Printf("Panjang ProdukList: %d", len(produkList))
+
+	// Kumpulkan ID produk
+	produkIDs := make([]int64, 0, len(produkList))
+
+	for _, produk := range produkList {
+		produkIDs = append(produkIDs, produk.ID)
+	}
+
+	// Ambil seluruh gambar sekaligus
+	gambarMap, err := app.models.Gambar.GetAllByProdukIDs(produkIDs)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// Masukkan gambar ke setiap produk
+	for i := range produkList {
+		produkList[i].Gambar = buildProdukGambar(
+			gambarMap[produkList[i].ID],
+		)
+	}
+
+	pesananProduk, err = app.models.Pesanan.GetPesananProdukByPesananID(pesanan.ID)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	if pesananProduk == nil || len(*pesananProduk) == 0 {
+		app.badRequestResponse(w, r, errors.New("keranjang masih kosong"))
+		return
+	}
+	for i := range *pesananProduk {
+		item := &(*pesananProduk)[i]
+		total = total.Add(item.Subtotal)
+		totalQty += item.Produk.Qty
+		produkQty[item.Produk.ID] = item.Produk.Qty
+		produkCatatan[item.Produk.ID] = item.Produk.Catatan
+		for _, produk := range produkList {
+			if item.Produk.ID == produk.ID {
+				item.Produk.Gambar = produk.Gambar
+				break
+			}
+		}
+	}
+
+	ctx := r.Context()
+
+	tx, err := app.models.Produk.DB.BeginTx(ctx, nil)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+
+	// 1. Lock pesanan agar request checkout bersamaan terserialisasi.
+
+	// 2. Periksa reservasi aktif dalam transaksi yang sama.
+	reservasi, err := app.models.ReservasiStok.GetActiveTx(
+		ctx,
+		tx,
+		pesanan.ID,
+	)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	expires := reservasi[0].ExpiresAt
+
+	// 5. Simpan seluruh perubahan.
+	if err := tx.Commit(); err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
+	// if err != nil {
+	// 	log.Println(err)
+	// 	return
+	// }
+
+	// fmt.Println(string(result))
+	// fmt.Println(pesanan.ID)
+	// return
+
+	if pesanan.Status != "pending_payment" {
+		app.badRequestResponse(w, r, errors.New("transaction already paid"))
+		return
+	}
+
+	viewData := map[string]any{
+		"NomorMeja":     nomorMeja,
+		"Total":         formatRupiah(decimal.NewFromFloat(pesanan.TotalAmount)),
+		"CSRFToken":     nosurf.Token(r),
+		"Expires":       expires,
+		"TotalQty":      totalQty,
+		"PesananProduk": pesananProduk,
+		"PesananID":     pesanan.ID,
+	}
+
+	templateName := "pembayaran"
+
+	err = app.render(w, r, http.StatusOK, templateName, viewData)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+}
+
+func (app *application) showPembayaranFetchHandler(w http.ResponseWriter, r *http.Request) {
+	if !isFetch(r) {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	nomorMeja, err := app.readNomorMeja(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	var input struct {
+		Nama string
+		data.Filters
+	}
+
+	v := validator.New()
+
+	qs := r.URL.Query()
+
+	input.Nama = app.readString(qs, "nama", "")
+
+	input.Filters.Page = app.readInt(qs, "page", 1, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 20, v)
+
+	input.Filters.Sort = app.readString(qs, "sort", "id")
+	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
+
+	if data.ValidateFilters(v, input.Filters); !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
+		return
+	}
+
+	// Ambil pesanan
+	cookie, err := r.Cookie("transaction_id")
+	if err != nil {
+		app.badRequestResponse(w, r, err)
+		return
+	}
+
+	if cookie.Value == "" {
+		app.badRequestResponse(w, r, errors.New("transaction_id cookie is empty"))
+		return
+	}
+
+	pesanan, err := app.models.Pesanan.GetPesananByIDTransaksiPending(strconv.Itoa(nomorMeja) + "-" + cookie.Value)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	if pesanan.Status != "pending_payment" {
+		app.badRequestResponse(w, r, errors.New("transaction already paid"))
 		return
 	}
 
@@ -371,12 +550,11 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 		tx,
 		pesanan.ID,
 	)
+
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
 	}
-
-	var expires time.Time
 
 	if len(reservasi) == 0 {
 		// 3. Belum ada reservasi aktif, buat reservasi baru.
@@ -388,24 +566,37 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 
 		cartItems := data.ToCartItems(pesananProduk)
 
-		expires, err = app.models.Produk.ReserveCartTx(
+		_, err = app.models.Produk.ReserveCartTx(
 			ctx,
 			tx,
 			pesanan.ID,
 			cartItems,
 		)
 		if err != nil {
-			if errors.Is(err, data.ErrInsufficientStock) {
-				app.badRequestResponse(w, r, err)
+			var stockErr *data.StockConflictError
+
+			if errors.As(err, &stockErr) {
+				// Rollback sebelum mengirim response.
+				if rollbackErr := tx.Rollback(); rollbackErr != nil {
+					app.logger.Error("gagal rollback transaksi", "error", rollbackErr)
+				}
+
+				response := map[string]any{
+					"status":  "insufficient_stock",
+					"message": "Stok beberapa produk tidak mencukupi.",
+					"errors":  stockErr.Conflicts,
+				}
+
+				if err := app.writeJSON(w, http.StatusConflict, response, nil); err != nil {
+					app.serverErrorResponse(w, r, err)
+				}
+
 				return
 			}
 
 			app.serverErrorResponse(w, r, err)
 			return
 		}
-	} else {
-		// 4. Gunakan expiration reservasi yang sudah ada.
-		expires = reservasi[0].ExpiresAt
 	}
 
 	// 5. Simpan seluruh perubahan.
@@ -414,35 +605,26 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// result, err := json.MarshalIndent(reservasi, "", "  ")
+	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
 	// if err != nil {
 	// 	log.Println(err)
 	// 	return
 	// }
 
-	// fmt.Println(pesanan.ID)
 	// fmt.Println(string(result))
+	// fmt.Println(pesanan.ID)
 	// return
 
-	if pesanan.Status != "pending_payment" {
-		app.badRequestResponse(w, r, errors.New("transaction already paid"))
-		return
+	response := map[string]any{
+		"status":  "OK",
+		"message": "Berhasil membuat pembayaran",
+		"url":     fmt.Sprintf("/meja/%d/pembayaran", nomorMeja),
 	}
 
-	viewData := map[string]any{
-		"NomorMeja": nomorMeja,
-		"Total":     formatRupiah(decimal.NewFromFloat(pesanan.TotalAmount)),
-		"CSRFToken": nosurf.Token(r),
-		"Expires":   expires,
-	}
-
-	templateName := "pembayaran"
-
-	err = app.render(w, r, http.StatusOK, templateName, viewData)
-	if err != nil {
+	if err := app.writeJSON(w, http.StatusOK, response, nil); err != nil {
 		app.serverErrorResponse(w, r, err)
-		return
 	}
+
 }
 
 func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.Request) {
@@ -807,28 +989,36 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 
 	// Update pesanan jika pembayaran berhasil
 	if paymentSuccess {
-		updateErr := app.models.Pesanan.Update(
+		dbErr := app.models.Pesanan.Update(
 			ctx, tx,
 			pembayaran.PesananID,
 			"paid",
 		)
 
-		if updateErr != nil {
-			app.serverErrorResponse(w, r, updateErr)
+		if dbErr != nil {
+			app.serverErrorResponse(w, r, dbErr)
 			return
 		}
 
-		insertTimelineErr := app.models.Pesanan.InsertStatusTimelineTX(
+		dbErr = app.models.Pesanan.InsertStatusTimelineTX(
 			ctx,
 			tx,
 			pembayaran.PesananID,
 			"paid",
 			"system",
 		)
-		if insertTimelineErr != nil {
-			app.serverErrorResponse(w, r, insertTimelineErr)
+		if dbErr != nil {
+			app.serverErrorResponse(w, r, dbErr)
 			return
 		}
+
+		dbErr = app.models.ReservasiStok.UpdateStatusTx(ctx, tx, pembayaran.PesananID, "converted")
+		if dbErr != nil {
+			app.serverErrorResponse(w, r, dbErr)
+			return
+		}
+
+		app.models.Produk.UpdateStokByPesananIDTX()
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -1097,6 +1287,94 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 		app.serverErrorResponse(w, r, err)
 		return
 	}
+}
+
+func (app *application) customerUpdatePesananHandler(w http.ResponseWriter, r *http.Request) {
+	if !isFetch(r) {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	nomorMeja, err := app.readNomorMeja(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	id, err := app.readIDParam(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	// Ambil pesanan
+	cookie, err := r.Cookie("transaction_id")
+	if err != nil {
+		app.badRequestResponse(w, r, err)
+		return
+	}
+
+	if cookie.Value == "" {
+		app.badRequestResponse(w, r, errors.New("transaction_id cookie is empty"))
+		return
+	}
+
+	token := cookie.Value
+	idTransaksi := strconv.Itoa(nomorMeja) + "-" + token
+	pesanan, err := app.models.Pesanan.GetPesananByIDAndTransaksiIDPending(id, idTransaksi)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	fmt.Println("disni")
+	if pesanan.Status != "pending_payment" {
+		app.badRequestResponse(w, r, errors.New("transaction not on pending payment"))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	tx, txErr := app.models.DB.BeginTx(ctx, nil)
+	if txErr != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+
+	err = app.models.Pesanan.UpdateStatusTx(ctx, tx, pesanan.ID, "cancelled")
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	err = app.models.Pesanan.InsertStatusTimelineTX(ctx, tx, pesanan.ID, "cancelled", "customer")
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	err = app.models.ReservasiStok.UpdateStatusTx(ctx, tx, pesanan.ID, "released")
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	redirectRoute := r.Header.Get("Redirect-Route")
+
+	if redirectRoute != "" {
+		http.Redirect(w, r, redirectRoute, http.StatusSeeOther)
+		return
+	}
+
+	http.Redirect(w, r, fmt.Sprintf("/meja/%d", nomorMeja), http.StatusSeeOther)
+
 }
 
 func (app *application) listPesananHandler(w http.ResponseWriter, r *http.Request) {

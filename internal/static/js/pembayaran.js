@@ -9,8 +9,7 @@ const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 const noMeja = document.querySelector('meta[name="nomor-meja"]').content;
 
 function closePembayaran() {
-  console.log("close pembayaran");
-  window.location.href = `/meja/${noMeja}/cart`;
+  window.location.href = `/meja/${noMeja}`;
 }
 
 pembayaran.addEventListener("submit", async (e) => {
@@ -32,6 +31,7 @@ pembayaran.addEventListener("submit", async (e) => {
       }),
       headers: {
         "X-CSRF-Token": csrfToken,
+        "X-Requested-With": "XMLHttpRequest",
       },
     });
     const result = await response.json();
@@ -97,3 +97,26 @@ const updateCountdown = () => {
 updateCountdown();
 
 const countdownInterval = setInterval(updateCountdown, 1000);
+
+async function batalkanPesanan(id) {
+  const url = `/meja/${noMeja}/pesanan/${id}`;
+  try {
+    const response = await fetch(url, {
+      method: "PATCH",
+      headers: {
+        "X-CSRF-Token": csrfToken,
+        "X-Requested-With": "XMLHttpRequest",
+        "Redirect-Route": `/meja/${noMeja}`,
+      },
+    });
+    if (!response.ok) {
+      console.log(response);
+      throw new Error("Gagal menambahkan pesanan");
+    }
+    window.location.href = response.url;
+  } catch (error) {
+    console.error(error);
+    alert("Gagal menambahkan pembayaran. Silakan coba kembali.");
+  } finally {
+  }
+}

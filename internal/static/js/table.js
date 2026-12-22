@@ -188,8 +188,8 @@ hapusButton.addEventListener("click", async () => {
 //
 const addMenu = document.getElementById("add-menu");
 
-function openAddMenu(produk) {
-  console.log(selectedProduk);
+function openAddMenu(produk, reserved) {
+  if (reserved) return;
   const url = new URL(window.location.href);
 
   url.searchParams.set("id", produk.id);
@@ -263,9 +263,10 @@ document.querySelectorAll(".produk-card").forEach((card) => {
   card.addEventListener("click", () => {
     try {
       const encoded = card.dataset.produk;
+      const reserved = card.classList.contains("disabled-card");
       const produk = JSON.parse(atob(encoded));
 
-      openAddMenu(produk);
+      openAddMenu(produk, reserved);
     } catch (error) {
       console.error("Gagal membaca data produk:", error);
     }
@@ -520,3 +521,27 @@ function closeSidebar() {
 openSidebarButton.addEventListener("click", openSidebar);
 closeSidebarButton.addEventListener("click", closeSidebar);
 sidebarOverlay.addEventListener("click", closeSidebar);
+
+// Countdown pembayaran
+const expiresDiv = document.getElementById("expires_countdown");
+if (expiresDiv) {
+  const expiresTime = new Date(expiresDiv.dataset.expires).getTime();
+
+  const updateCountdown = () => {
+    const remaining = expiresTime - Date.now();
+
+    if (remaining <= 0) {
+      expiresDiv.innerHTML = "00:00";
+      clearInterval(countdownInterval);
+      return;
+    }
+
+    const minutes = Math.floor(remaining / 60000);
+    const seconds = Math.floor((remaining % 60000) / 1000);
+
+    expiresDiv.innerHTML = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  };
+  updateCountdown();
+
+  const countdownInterval = setInterval(updateCountdown, 1000);
+}

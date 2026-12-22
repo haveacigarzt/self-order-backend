@@ -76,21 +76,38 @@
             </div>
             <div class="border border-gray-300 rounded-lg">
               {{ range.PesananProduk }}
-                <div class="p-3 border-b border-gray-300 last:border-b-0">
-                  <div class="flex justify-between gap-3">
-                    <div class="truncate">{{ .Produk.Nama }}</div>
-                    <button class="px-2 py-0.5 rounded border border-primary text-sm edit-button" data-produk="{{ .Produk | toJSON}}">Edit</button>
-                  </div>
-                  <div class="text-sm font-light">
-                    <span data-harga={{ .HargaSaatPesan }}></span> &times; {{ .Produk.Qty }}
-                  </div>
-                  <div class="text-sm italic font-light">
-                    <i class="fa-regular fa-note-sticky"></i>
-                    {{ if .Produk.Catatan }}
-                        {{ .Produk.Catatan }}
-                    {{ else }}
-                        No notes yet
+                <div class="p-2 border-b border-gray-300 last:border-b-0 flex gap-3">
+                  <div class="flex-1">
+                    {{ if (index .Produk.Gambar 0).FilePath }}
+                      <img
+                          src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
+                          alt=""
+                          class="aspect-square object-cover rounded-lg"
+                      >
+                      {{ else }}
+                      <img
+                          src="/static/img/placeholder.svg"
+                          alt="Placeholder"
+                          class="aspect-square object-cover rounded-lg"
+                      >
                     {{ end }}
+                  </div>
+                  <div class="flex-6">
+                    <div class="flex justify-between gap-3">
+                      <div class="truncate">{{ .Produk.Nama }}</div>
+                      <button class="px-2 py-0.5 rounded border border-primary text-sm edit-button" data-produk="{{ .Produk | toJSON}}">Edit</button>
+                    </div>
+                    <div class="text-sm font-light">
+                      <span data-harga={{ .HargaSaatPesan }}></span> &times; {{ .Produk.Qty }}
+                    </div>
+                    <div class="text-sm italic font-light">
+                      <i class="fa-regular fa-note-sticky"></i>
+                      {{ if .Produk.Catatan }}
+                          {{ .Produk.Catatan }}
+                      {{ else }}
+                          No notes yet
+                      {{ end }}
+                    </div>
                   </div>
                 </div>
               {{ end }}
@@ -105,9 +122,10 @@
                 <div class="text-2xl">{{.Total}}</div>
               </div>
               <div class="my-auto">
-                <a href="/meja/{{.NomorMeja}}/pembayaran">
-                  <button class="bg-primary rounded p-3 shadow">Pembayaran</button>
-                </a>
+                <button class="bg-primary rounded p-3 shadow" onclick="fetchHalamanPembayaran()">
+                  <i class="fa-solid fa-paper-plane"></i>
+                  Checkout
+                </button>
               </div>
           </div>
           <div class="bg-linear-to-t from-white to-gray-200 h-3"></div>
@@ -115,7 +133,10 @@
       </div>
       {{template "modal-produk" .}}
     </main>
+    {{template "toast"}}
   </body>
+  <script src="/static/js/toast.js">
+  </script>
   <script src="/static/js/cart.js">
   </script>
 </html>

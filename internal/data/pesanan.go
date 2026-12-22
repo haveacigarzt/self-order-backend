@@ -75,6 +75,26 @@ type CartItem struct {
 	Quantity uint16
 }
 
+type StockConflict struct {
+	ProdukID  int64  `json:"produk_id"`
+	Nama      string `json:"nama"`
+	Requested int    `json:"requested"`
+	Available int    `json:"available"`
+	ReduceBy  int    `json:"reduce_by"`
+}
+
+type StockConflictError struct {
+	Conflicts []StockConflict
+}
+
+func (e *StockConflictError) Error() string {
+	return ErrInsufficientStock.Error()
+}
+
+func (e *StockConflictError) Unwrap() error {
+	return ErrInsufficientStock
+}
+
 func ValidatePesananProduk(v *validator.Validator, input *PesananProdukInput) {
 	v.Check(input.ProdukID != nil, "produk_id", "harus diisi")
 	v.Check(input.ProdukID == nil || *input.ProdukID > 0, "produk_id", "harus lebih besar dari 0")
@@ -270,7 +290,7 @@ func (m PesananModel) GetPesananProdukByIDTransaksi(token string, nomorMeja int)
 	return &pesananProduk, nil
 }
 
-func (m PesananModel) GetPesananProdukByIDTransaksiPending(token string, nomorMeja int) (*[]PesananProduk, error) {
+func (m PesananModel) GetPesananProdukByIDTransaksiPending(token string, nomorMeja int) (int64, *[]PesananProduk, error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -290,77 +310,75 @@ func (m PesananModel) GetPesananProdukByIDTransaksiPending(token string, nomorMe
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		return &[]PesananProduk{}, nil
+		return 0, &[]PesananProduk{}, nil
 	}
 
 	if err != nil {
-		return nil, err
+		return 0, nil, err
 	}
+
+	fmt.Println(pesanan.ID)
 
 	query = `
     SELECT
-        pp.id,
-        pp.pesanan_id,
-        pp.produk_id,
-        pp.qty,
-        pp.catatan,
-        pp.harga_saat_pesan,
-        pp.subtotal,
-        p.nama,
-        p.slug,
-        p.deskripsi,
-        p.stok,
-        p.harga,
-        p.version,
-        p.grup_id,
-        COALESCE(
-				(
-						SELECT jsonb_agg(
-								jsonb_build_object(
-										'id', pr.id,
-										'nama', pr.nama,
-										'slug', pr.slug,
-										'deskripsi', pr.deskripsi,
-										'stok', pr.stok,
-										'harga', pr.harga,
-										'version', pr.version,
-										'grup_id', pr.grup_id
-								)
-								ORDER BY pr.id
-						)
-						FROM produk_terkait pt
-						JOIN produk pr ON pr.id = pt.produk_id_b
-						WHERE pt.produk_id_a = pp.produk_id
-
-						-- Tidak menampilkan produk yang sudah ada di keranjang
-						AND NOT EXISTS (
-								SELECT 1
-								FROM pesanan_produk pp2
-								WHERE pp2.pesanan_id = pp.pesanan_id
-									AND pp2.produk_id = pr.id
-						)
-
-						-- Tidak menampilkan rekomendasi yang sudah muncul sebelumnya
-						AND NOT EXISTS (
-								SELECT 1
-								FROM pesanan_produk pp3
-								JOIN produk_terkait pt3
-										ON pt3.produk_id_a = pp3.produk_id
-								WHERE pp3.pesanan_id = pp.pesanan_id
-									AND pt3.produk_id_b = pr.id
-									AND pp3.id < pp.id
-						)
-				),
-				'[]'::jsonb
-		) AS produk_terkait
-    FROM pesanan_produk pp
-    JOIN produk p ON p.id = pp.produk_id
-    WHERE pp.pesanan_id = $1
+    pp.id,
+    pp.pesanan_id,
+    pp.produk_id,
+    pp.qty,
+    pp.catatan,
+    pp.harga_saat_pesan,
+    pp.subtotal,
+    p.nama,
+    p.slug,
+    p.deskripsi,
+    p.stok,
+    p.harga,
+    p.version,
+    p.grup_id,
+    COALESCE(
+        (
+            SELECT jsonb_agg(
+                jsonb_build_object(
+                    'id', pr.id,
+                    'nama', pr.nama,
+                    'slug', pr.slug,
+                    'deskripsi', pr.deskripsi,
+                    'stok', pr.stok,
+                    'harga', pr.harga,
+                    'version', pr.version,
+                    'grup_id', pr.grup_id
+                )
+                ORDER BY pr.id
+            )
+            FROM produk_terkait pt
+            JOIN produk pr ON pr.id = pt.produk_id_b
+            WHERE pt.produk_id_a = pp.produk_id
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM pesanan_produk pp2
+                  WHERE pp2.pesanan_id = pp.pesanan_id
+                    AND pp2.produk_id = pr.id
+              )
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM pesanan_produk pp3
+                  JOIN produk_terkait pt3
+                    ON pt3.produk_id_a = pp3.produk_id
+                  WHERE pp3.pesanan_id = pp.pesanan_id
+                    AND pt3.produk_id_b = pr.id
+                    AND pp3.id < pp.id
+              )
+        ),
+        '[]'::jsonb
+    ) AS produk_terkait
+FROM pesanan_produk pp
+JOIN produk p ON p.id = pp.produk_id
+WHERE pp.pesanan_id = $1
 	`
 
 	rows, err := m.DB.QueryContext(ctx, query, pesanan.ID)
 	if err != nil {
-		return nil, err
+		return 0, nil, err
 	}
 	defer rows.Close()
 
@@ -388,21 +406,21 @@ func (m PesananModel) GetPesananProdukByIDTransaksiPending(token string, nomorMe
 			&produkTerkaitJSON,
 		)
 		if err != nil {
-			return nil, err
+			return 0, nil, err
 		}
 
 		if err := json.Unmarshal(produkTerkaitJSON, &produk.ProdukTerkait); err != nil {
-			return nil, err
+			return 0, nil, err
 		}
 
 		pesananProduk = append(pesananProduk, produk)
 	}
 
 	if err = rows.Err(); err != nil {
-		return nil, err
+		return 0, nil, err
 	}
 
-	return &pesananProduk, nil
+	return pesanan.ID, &pesananProduk, nil
 }
 
 func (m PesananModel) GetPesananProdukByPesananID(pesananID int64) (*[]PesananProduk, error) {
@@ -1044,6 +1062,30 @@ func (m PesananModel) UpdateStatus(pesananId int64, status string) error {
 	return nil
 }
 
+func (m PesananModel) UpdateStatusTx(ctx context.Context, tx *sql.Tx, pesananId int64, status string) error {
+	query := `
+        UPDATE pesanan
+        SET status = $1, updated_at = NOW()
+        WHERE id = $2
+    `
+
+	result, err := tx.ExecContext(ctx, query, status, pesananId)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return ErrRecordNotFound
+	}
+
+	return nil
+}
+
 func (m PesananModel) UpdateKetTx(ctx context.Context, tx *sql.Tx, pesananId int64, nama string, email string) error {
 	query := `
         UPDATE pesanan
@@ -1082,6 +1124,38 @@ func (m PesananModel) GetPesananByIDTransaksiPending(token string) (*Pesanan, er
 	var pesanan Pesanan
 
 	err := m.DB.QueryRowContext(ctx, query, token).Scan(
+		&pesanan.ID,
+		&pesanan.TotalAmount,
+		&pesanan.Status,
+	)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return nil, ErrRecordNotFound
+		default:
+			return nil, err
+		}
+	}
+
+	return &pesanan, nil
+}
+
+func (m PesananModel) GetPesananByIDAndTransaksiIDPending(id int64, token string) (*Pesanan, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT id, total_amount, status
+		FROM pesanan
+		WHERE id = $1
+		AND id_transaksi LIKE $2 || '-%'
+		AND status = 'pending_payment'
+	`
+
+	var pesanan Pesanan
+
+	err := m.DB.QueryRowContext(ctx, query, id, token).Scan(
 		&pesanan.ID,
 		&pesanan.TotalAmount,
 		&pesanan.Status,
@@ -1267,7 +1341,6 @@ func (m ProdukModel) ReserveCartTx(
 		return items[i].ProdukID < items[j].ProdukID
 	})
 
-	// Tentukan expiration satu kali.
 	var expiresAt time.Time
 
 	err := tx.QueryRowContext(ctx, `
@@ -1277,15 +1350,19 @@ func (m ProdukModel) ReserveCartTx(
 		return time.Time{}, err
 	}
 
+	var conflicts []StockConflict
+
+	// Tahap 1: Validasi stok semua produk.
 	for _, item := range items {
 		var stok int
+		var nama string
 
 		err := tx.QueryRowContext(ctx, `
-            SELECT stok
+            SELECT nama, stok
             FROM produk
             WHERE id = $1
             FOR UPDATE
-        `, item.ProdukID).Scan(&stok)
+        `, item.ProdukID).Scan(&nama, &stok)
 
 		if err != nil {
 			return time.Time{}, err
@@ -1305,11 +1382,33 @@ func (m ProdukModel) ReserveCartTx(
 			return time.Time{}, err
 		}
 
-		if stok-reserved < int(item.Quantity) {
-			return time.Time{}, ErrInsufficientStock
+		available := stok - reserved
+		if available < 0 {
+			available = 0
 		}
 
-		_, err = tx.ExecContext(ctx, `
+		requested := int(item.Quantity)
+
+		if available < requested {
+			conflicts = append(conflicts, StockConflict{
+				ProdukID:  item.ProdukID,
+				Nama:      nama,
+				Requested: requested,
+				Available: available,
+				ReduceBy:  requested - available,
+			})
+		}
+	}
+
+	if len(conflicts) > 0 {
+		return time.Time{}, &StockConflictError{
+			Conflicts: conflicts,
+		}
+	}
+
+	// Tahap 2: Semua stok tersedia, buat reservasi.
+	for _, item := range items {
+		_, err := tx.ExecContext(ctx, `
             INSERT INTO reservasi_stok (
                 pesanan_id,
                 produk_id,

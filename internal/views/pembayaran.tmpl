@@ -33,9 +33,13 @@
           >
             <i class="fa-solid fa-arrow-left"></i>
           </button>
-          <h2 class="text-lg font-semibold">Pembayaran</h2>
+          <h2 class="text-lg font-semibold">Checkout</h2>
         </div>
         <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
+        <div class="mx-4 flex justify-between border-primary bg-secondary rounded-lg text-sm p-2">
+          <div>Tipe Pemesanan</div>
+          <div class="font-bold">Diantar ke Meja {{ .NomorMeja }}</div>
+        </div>
         <div class="mx-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
           <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-red-100">
             <svg xmlns="http://www.w3.org/2000/svg" class="size-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -59,10 +63,6 @@
             class="shrink-0 text-xl font-bold tabular-nums text-red-700"
           >--:--</span>
         </div>
-        <div class="mx-4 flex justify-between border-primary bg-secondary rounded-lg text-sm px-2 py-1">
-          <div>Tipe Pemesanan</div>
-          <div class="font-bold">Diantar ke Meja {{ .NomorMeja }}</div>
-        </div>
         <div class="px-4 flex flex-col gap-2">
           <div class="font-bold mt-2">
             Informasi pemesan
@@ -82,16 +82,42 @@
             </div>
           </div>
         </div>
-        <div class="px-4 flex flex-col gap-2">
-          <div class="font-bold mt-2">
-            Metode pembayaran
-          </div>
-          <div class="">
-            <div class="flex items-center py-2 px-3 rounded border-primary">
-              <i class="fa-solid fa-qrcode"></i>
-              <label for="qris" class="flex-1 cursor-pointer ms-2">QRIS</label>
-              <input type="radio" name="metode_pembayaran" value="qris" id="qris" required>
-            </div>
+        <div class="px-4">
+          <div class="font-bold mb-2">Ordered items ({{ .TotalQty }})</div>
+          <div class="border border-gray-300 rounded-lg">
+            {{ range.PesananProduk }}
+              <div class="p-2 border-b border-gray-300 last:border-b-0 flex gap-3">
+                <div class="flex-1">
+                  {{ if (index .Produk.Gambar 0).FilePath }}
+                      <img
+                          src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
+                          alt=""
+                          class="aspect-square object-cover rounded-lg"
+                      >
+                      {{ else }}
+                      <img
+                          src="/static/img/placeholder.svg"
+                          alt="Placeholder"
+                          class="aspect-square object-cover rounded-lg"
+                      >
+                  {{ end }}
+                </div>
+                <div class="flex-6">
+                  <div class="truncate">{{ .Produk.Qty }} &times; {{ .Produk.Nama }}</div>
+                  <div class="text-sm font-light">
+                    <span data-harga={{ .HargaSaatPesan }}></span>
+                  </div>
+                  <div class="text-sm italic font-light">
+                    <i class="fa-regular fa-note-sticky"></i>
+                    {{ if .Produk.Catatan }}
+                        {{ .Produk.Catatan }}
+                    {{ else }}
+                        No notes
+                    {{ end }}
+                  </div>
+                </div>
+              </div>
+            {{ end }}
           </div>
         </div>
       </div>
@@ -101,8 +127,12 @@
               <div class="-mb-1">Total</div>
               <div class="text-2xl">{{.Total}}</div>
             </div>
-            <div class="my-auto">
-              <button id="simpan_button" type="submit" class="bg-primary rounded p-3 shadow" data-meja={{.NomorMeja}}>Bayar</button>
+            <div class="my-auto flex gap-5">
+              <button id="batalkan_button" type="button" class="bg-red-100 border border-red-300 rounded p-3 shadow" onclick="batalkanPesanan('{{ .PesananID }}')">Batalkan</button>
+              <button id="simpan_button" type="submit" class="bg-primary rounded p-3 shadow">
+                <i class="fa-solid fa-money-check-dollar me-1"></i>
+                Bayar
+              </button>
             </div>
         </div>
         <div class="bg-linear-to-t from-white to-gray-200 h-3"></div>

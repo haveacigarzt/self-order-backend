@@ -21,7 +21,7 @@
         <h2 id="grup-{{ .GrupID }}" class="mb-2 scroll-mt-16 mt-4 uppercase font-bold">{{.GrupNama}}</h2>
         <div class="grid grid-cols-2 gap-4">
             {{ range.Produk }}
-                <div class="flex flex-col gap-2 rounded-lg shadow-md p-3 bg-white produk-card relative cursor-pointer" data-produk="{{. | toJSON}}">
+                <div class="flex flex-col gap-2 rounded-lg shadow-md p-3 bg-white produk-card relative cursor-pointer {{ if eq $.Reserved true }} disabled-card {{end}}" data-produk="{{. | toJSON}}" >
                     <span id="badge-{{ .ID }}" class="badge badge-0 shadow {{if eq .Qty 0}}hidden{{end}}">{{ .Qty }}</span>
                     {{ if (index .Gambar 0).FilePath }}
                         <img

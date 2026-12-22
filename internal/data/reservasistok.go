@@ -128,3 +128,32 @@ func (m ReservasiStokModel) GetActiveTx(
 
 	return reservasi, nil
 }
+
+func (m ReservasiStokModel) UpdateStatusTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	pesananID int64,
+	status string,
+) error {
+	query := `
+			UPDATE reservasi_stok
+					SET status = $1, updated_at = NOW()
+			WHERE pesanan_id = $2
+    `
+
+	result, err := tx.ExecContext(ctx, query, status, pesananID)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return ErrRecordNotFound
+	}
+
+	return nil
+}

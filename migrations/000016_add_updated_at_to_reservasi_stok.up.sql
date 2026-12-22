@@ -1,0 +1,2 @@
+ALTER TABLE reservasi_stok
+ADD COLUMN updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
