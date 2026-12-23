@@ -136,10 +136,12 @@ func (m ReservasiStokModel) UpdateStatusTx(
 	status string,
 ) error {
 	query := `
-			UPDATE reservasi_stok
-					SET status = $1, updated_at = NOW()
-			WHERE pesanan_id = $2
-    `
+		UPDATE reservasi_stok
+		SET status = $1,
+		    updated_at = NOW()
+		WHERE pesanan_id = $2
+		  AND status = 'active'
+	`
 
 	result, err := tx.ExecContext(ctx, query, status, pesananID)
 	if err != nil {

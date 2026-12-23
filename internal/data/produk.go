@@ -267,6 +267,74 @@ func (m ProdukModel) UpdateStok(id int64, stok uint16, version int32) error {
 
 }
 
+func (m ProdukModel) UpdateStokByPesananIDTX(ctx context.Context, tx *sql.Tx, pesananID int64) error {
+	// 1. Ambil seluruh reservasi stok berdasarkan pesanan_id.
+	query := `
+		SELECT produk_id, quantity
+		FROM reservasi_stok
+		WHERE pesanan_id = $1
+		FOR UPDATE
+	`
+
+	rows, err := tx.QueryContext(ctx, query, pesananID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	type reservasi struct {
+		ProdukID int64
+		Quantity uint16
+	}
+
+	var reservasiStok []reservasi
+
+	for rows.Next() {
+		var r reservasi
+
+		err := rows.Scan(&r.ProdukID, &r.Quantity)
+		if err != nil {
+			return err
+		}
+
+		reservasiStok = append(reservasiStok, r)
+	}
+
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	// 2. Kurangi stok masing-masing produk.
+	for _, r := range reservasiStok {
+		query := `
+			UPDATE produk
+			SET stok = stok - $1,
+				updated_at = NOW()
+			WHERE id = $2
+			  AND stok >= $1
+		`
+
+		result, err := tx.ExecContext(ctx, query, r.Quantity, r.ProdukID)
+		if err != nil {
+			return err
+		}
+
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+
+		if affected == 0 {
+			return fmt.Errorf(
+				"stok produk ID %d tidak mencukupi atau produk tidak ditemukan",
+				r.ProdukID,
+			)
+		}
+	}
+
+	return nil
+}
+
 // Add a placeholder method for deleting a specific record from the movies table.
 func (m ProdukModel) Delete(id int64) error {
 	if id < 1 {

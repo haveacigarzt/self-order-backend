@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"time"
 
@@ -137,13 +136,6 @@ func ValidatePesananPembayaran(v *validator.Validator, input *PesananPembayaranI
 			"Format email tidak valid",
 		)
 	}
-
-	v.Check(input.MetodePembayaran != "", "metode_pembayaran", "Metode pembayaran wajib dipilih")
-	v.Check(
-		slices.Contains([]string{"qris", "cash", "transfer"}, input.MetodePembayaran),
-		"metode_pembayaran",
-		"Metode pembayaran tidak valid",
-	)
 }
 
 type PembayaranResponse struct {
@@ -1033,6 +1025,32 @@ func (m PesananModel) Update(ctx context.Context, tx *sql.Tx, pesananId int64, s
 	}
 
 	return nil
+}
+
+func (m PesananModel) GetByIDForUpdateTX(
+	ctx context.Context,
+	tx *sql.Tx,
+	id int64,
+) (*Pesanan, error) {
+	query := `
+		SELECT id, status
+		FROM pesanan
+		WHERE id = $1
+		FOR UPDATE
+	`
+
+	var pesanan Pesanan
+
+	err := tx.QueryRowContext(ctx, query, id).Scan(
+		&pesanan.ID,
+		&pesanan.Status,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &pesanan, nil
 }
 
 func (m PesananModel) UpdateStatus(pesananId int64, status string) error {

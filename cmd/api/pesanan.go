@@ -628,6 +628,7 @@ func (app *application) showPembayaranFetchHandler(w http.ResponseWriter, r *htt
 }
 
 func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.Request) {
+	fmt.Println("masuk")
 	nomorMeja, err := app.readNomorMeja(r)
 	if err != nil {
 		app.notFoundResponse(w, r)
@@ -641,12 +642,14 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 		app.badRequestResponse(w, r, err)
 		return
 	}
+	fmt.Println("masuk 2")
 
 	v := validator.New()
 
 	data.ValidatePesananPembayaran(v, &input)
 
 	if !v.Valid() {
+		fmt.Println("masuk 2.4")
 		app.failedValidationResponse(w, r, v.Errors)
 		return
 	}
@@ -657,11 +660,13 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 		app.badRequestResponse(w, r, err)
 		return
 	}
+	fmt.Println("masuk 2.5")
 
 	if cookie.Value == "" {
 		app.badRequestResponse(w, r, errors.New("transaction_id cookie is empty"))
 		return
 	}
+	fmt.Println("masuk 3")
 
 	id_transaksi := strconv.Itoa(nomorMeja) + "-" + cookie.Value
 
@@ -674,6 +679,8 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 		app.badRequestResponse(w, r, errors.New("transaction already paid"))
 		return
 	}
+
+	fmt.Println("disini")
 
 	pesananProduk, err := app.models.Pesanan.GetPesananProdukByPesananID(pesanan.ID)
 	if err != nil {
@@ -913,12 +920,16 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		}
 	}
 
+	fmt.Println("masuk 1")
+
 	// Ambil pembayaran dari DB
 	pembayaran, dbErr := app.models.Pembayaran.GetByOrderID(notification.OrderID)
 	if dbErr != nil {
 		app.serverErrorResponse(w, r, dbErr)
 		return
 	}
+
+	fmt.Println("masuk 2")
 
 	// Marshal payment details
 	paymentDetails, marshalDetailsErr := json.Marshal(details)
@@ -927,6 +938,8 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		return
 	}
 
+	fmt.Println("masuk 3")
+
 	// Convert gross amount
 	grossAmount, decimalErr := decimal.NewFromString(notification.GrossAmount)
 	if decimalErr != nil {
@@ -934,10 +947,14 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		return
 	}
 
+	fmt.Println("masuk 4")
+
 	if !grossAmount.Equal(pembayaran.GrossAmount) {
 		app.errorResponse(w, r, http.StatusBadRequest, "Invalid gross amount")
 		return
 	}
+
+	fmt.Println("masuk 5")
 
 	// Update pembayaran
 	pembayaranNew := &data.Pembayaran{
@@ -963,11 +980,23 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 	}
 	defer tx.Rollback()
 
+	// Lock baris pesanan
+	pesanan, dbErr := app.models.Pesanan.GetByIDForUpdateTX(
+		ctx, tx, pembayaran.PesananID,
+	)
+	if dbErr != nil {
+		app.serverErrorResponse(w, r, dbErr)
+		return
+	}
+
+	fmt.Println("masuk 6")
+
 	updateErr := app.models.Pembayaran.UpdateByOrderID(ctx, tx, pembayaranNew)
 	if updateErr != nil {
 		app.serverErrorResponse(w, r, updateErr)
 		return
 	}
+	fmt.Println("masuk 7")
 
 	// Tentukan apakah pembayaran berhasil
 	paymentSuccess := false
@@ -989,36 +1018,46 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 
 	// Update pesanan jika pembayaran berhasil
 	if paymentSuccess {
-		dbErr := app.models.Pesanan.Update(
-			ctx, tx,
-			pembayaran.PesananID,
-			"paid",
+		// 1. Validasi dan konversi reservasi menjadi stok terjual.
+		fmt.Println(pesanan.ID)
+		dbErr := app.models.ReservasiStok.UpdateStatusTx(
+			ctx, tx, pesanan.ID, "converted",
 		)
-
 		if dbErr != nil {
 			app.serverErrorResponse(w, r, dbErr)
 			return
 		}
+		fmt.Println("masuk 8")
 
+		// 2. Kurangi stok produk.
+		dbErr = app.models.Produk.UpdateStokByPesananIDTX(
+			ctx, tx, pesanan.ID,
+		)
+		if dbErr != nil {
+			app.serverErrorResponse(w, r, dbErr)
+			return
+		}
+		fmt.Println("masuk 9")
+
+		// 3. Update status pesanan.
+		dbErr = app.models.Pesanan.Update(
+			ctx, tx, pesanan.ID, "paid",
+		)
+		if dbErr != nil {
+			app.serverErrorResponse(w, r, dbErr)
+			return
+		}
+		fmt.Println("masuk 10")
+
+		// 4. Catat timeline.
 		dbErr = app.models.Pesanan.InsertStatusTimelineTX(
-			ctx,
-			tx,
-			pembayaran.PesananID,
-			"paid",
-			"system",
+			ctx, tx, pesanan.ID, "paid", "system",
 		)
 		if dbErr != nil {
 			app.serverErrorResponse(w, r, dbErr)
 			return
 		}
-
-		dbErr = app.models.ReservasiStok.UpdateStatusTx(ctx, tx, pembayaran.PesananID, "converted")
-		if dbErr != nil {
-			app.serverErrorResponse(w, r, dbErr)
-			return
-		}
-
-		app.models.Produk.UpdateStokByPesananIDTX()
+		fmt.Println("masuk 11")
 	}
 
 	if err := tx.Commit(); err != nil {
