@@ -1,51 +1,56 @@
-const Toast = (() => {
-  const container = document.getElementById("toast-container");
+class Toast {
+  constructor() {
+    this.container = document.getElementById("toast-container");
+    this.element = null;
+    this.timeout = null;
 
-  const configs = {
-    success: {
-      icon: "fa-circle-check",
-      color: "text-green-600",
-      bg: "bg-green-100",
-    },
-    error: {
-      icon: "fa-circle-xmark",
-      color: "text-red-600",
-      bg: "bg-red-100",
-    },
-    warning: {
-      icon: "fa-triangle-exclamation",
-      color: "text-amber-600",
-      bg: "bg-amber-100",
-    },
-    info: {
-      icon: "fa-circle-info",
-      color: "text-blue-600",
-      bg: "bg-blue-100",
-    },
-  };
+    this.configs = {
+      success: {
+        icon: "fa-circle-check",
+        color: "text-green-600",
+        bg: "bg-green-100",
+      },
+      error: {
+        icon: "fa-circle-xmark",
+        color: "text-red-600",
+        bg: "bg-red-100",
+      },
+      warning: {
+        icon: "fa-triangle-exclamation",
+        color: "text-amber-600",
+        bg: "bg-amber-100",
+      },
+      info: {
+        icon: "fa-circle-info",
+        color: "text-blue-600",
+        bg: "bg-blue-100",
+      },
+    };
+  }
 
-  function show({
+  show({
     type = "info",
     title = "",
     message = "",
+    submessage = "",
     duration = 5000,
   } = {}) {
-    if (!container) return;
+    if (!this.container) return;
 
-    const config = configs[type] || configs.info;
+    // Hapus toast sebelumnya jika masih ada.
+    this.remove();
+
+    const config = this.configs[type] || this.configs.info;
 
     const toast = document.createElement("div");
 
     toast.className = `
-      pointer-events-auto
-      flex items-start gap-3 p-4
-      bg-white border border-gray-200
-      rounded-lg shadow-lg
+      pointer-events-auto flex items-start gap-3 p-4
+      bg-white border border-gray-200 rounded-lg shadow-lg
       opacity-0 translate-x-5
       transition-all duration-500 ease-in-out
     `;
 
-    // Menggunakan textContent agar pesan tidak dieksekusi sebagai HTML.
     const icon = document.createElement("div");
     icon.className = `
       flex shrink-0 items-center justify-center
@@ -67,9 +72,15 @@ const Toast = (() => {
     }
 
     const description = document.createElement("p");
-    description.className = "text-sm text-gray-500 break-words";
+    description.className =
+      "text-sm text-gray-500 break-words whitespace-pre-line";
     description.textContent = message;
     content.appendChild(description);
+
+    const submessageDiv = document.createElement("p");
+    submessageDiv.className = "text-sm text-gray-500 break-words mt-2";
+    submessageDiv.textContent = submessage;
+    content.appendChild(submessageDiv);
 
     const close = document.createElement("button");
     close.type = "button";
@@ -77,21 +88,12 @@ const Toast = (() => {
     close.innerHTML = "&times;";
     close.setAttribute("aria-label", "Tutup notifikasi");
 
+    close.addEventListener("click", () => this.remove());
+
     toast.append(icon, content, close);
-    container.appendChild(toast);
+    this.container.appendChild(toast);
 
-    let timeout;
-
-    function remove() {
-      clearTimeout(timeout);
-
-      toast.classList.remove("opacity-100", "translate-x-0");
-      toast.classList.add("opacity-0", "translate-x-5");
-
-      setTimeout(() => toast.remove(), 300);
-    }
-
-    close.addEventListener("click", remove);
+    this.element = toast;
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -101,11 +103,24 @@ const Toast = (() => {
     });
 
     if (duration > 0) {
-      timeout = setTimeout(remove, duration);
+      this.timeout = setTimeout(() => this.remove(), duration);
     }
 
-    return { close: remove };
+    return this;
   }
 
-  return { show };
-})();
+  remove() {
+    clearTimeout(this.timeout);
+    this.timeout = null;
+
+    if (!this.element) return;
+
+    const toast = this.element;
+    this.element = null;
+
+    toast.classList.remove("opacity-100", "translate-x-0");
+    toast.classList.add("opacity-0", "translate-x-5");
+
+    setTimeout(() => toast.remove(), 500);
+  }
+}

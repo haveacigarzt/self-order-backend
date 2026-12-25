@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{.CSRFToken}}">
     <meta name="nomor-meja" content="{{.NomorMeja}}">
+    <meta name="id-pesanan" content="{{.PesananID}}">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -53,7 +54,7 @@
               Batas waktu pembayaran
             </p>
             <p class="mt-0.5 text-xs text-red-600">
-              Harap selesaikan pembayaran sebelum waktu habis.
+              Pesanan akan otomatis dibatalkan jika waktu habis.
             </p>
           </div>
 
@@ -139,7 +140,10 @@
       </div>
     </form>
     </main>
+    {{template "toast"}}
   </body>
+  <script src="/static/js/toast.js">
+  </script>
   <script src="/static/js/pembayaran.js">
   </script>
 </html>

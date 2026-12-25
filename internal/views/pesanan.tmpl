@@ -104,6 +104,7 @@
           </div>
         </div>
         <!-- Footer -->
+         {{ if ne .Pesanan.Status "cancelled" }}
         <div class="fixed bottom-0 inset-x-0 z-50 max-w-125 mx-auto">
           <div
             class="p-4 bg-gray-100 border-y border-gray-300"
@@ -122,6 +123,7 @@
           </div>
           <div class="bg-linear-to-t from-white to-gray-200 h-3"></div>
         </div>
+        {{ end }}
       </div>
     </main>
     {{ template "toast" }}

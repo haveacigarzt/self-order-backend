@@ -166,10 +166,11 @@ const noMeja = document.querySelector('meta[name="nomor-meja"]').content;
 hapusButton.addEventListener("click", async () => {
   hapusButton.disabled = true;
   try {
-    const response = await fetch(`/meja/${noMeja}/${selectedProduk.id}`, {
+    const response = await fetch(`/meja/${noMeja}/cart/${selectedProduk.id}`, {
       method: "DELETE",
       headers: {
         "X-CSRF-Token": csrfToken,
+        "X-Requested-With": "XMLHttpRequest",
       },
     });
     if (!response.ok) {

@@ -431,6 +431,8 @@ document
   .getElementById("close_image_carousel")
   .addEventListener("click", closeImageCarousel);
 
+const errToast = new Toast();
+
 async function fetchHalamanPembayaran() {
   const url = `/meja/${noMeja}/pembayaranfetch`;
   try {
@@ -444,23 +446,73 @@ async function fetchHalamanPembayaran() {
     if (response.status === 409) {
       console.log(data.message);
       data.errors.forEach((item) => {
-        console.log("Produk:", item.nama);
+        console.log("Produk:", item);
         console.log("Diminta:", item.requested);
         console.log("Tersedia:", item.available);
         console.log("Harus dikurangi:", item.reduce_by);
+        const button = document.getElementById(
+          `button-kurangi-${item.produk_id}`,
+        );
+        button.classList.remove("hidden");
+        button.textContent = `Kurangi ${item.reduce_by}`;
+        button.dataset.reduce_by = item.reduce_by;
       });
-      throw error;
+      throw new Error("Insufficient stok");
     }
     console.log(data);
     window.location.href = data.url;
   } catch (error) {
     console.error(error);
-    Toast.show({
+    errToast.show({
       type: "error",
       title: "Stok tidak mencukupi!",
+      duration: 0,
       message:
         "Produk yang kamu pesan saat ini tidak memiliki stok yang cukup karena sebagian stok sedang dipesan pelanggan lain.",
+      submessage: "Kurangi atau tunggu beberapa saat.",
     });
   } finally {
+  }
+}
+
+const total_div = document.getElementById("total_div");
+
+const toast = new Toast();
+async function kurangiQty(e, id, produk_nama) {
+  const url = `/meja/${noMeja}/cart/${id}`;
+  try {
+    const response = await fetch(url, {
+      method: "PATCH",
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify({
+        reduce_by: Number(e.target.dataset.reduce_by),
+      }),
+    });
+    if (!response.ok) {
+      console.log(response);
+      throw new Error("Gagal mengubah pesanan");
+    }
+    const data = await response.json();
+    const button = document.getElementById(`button-kurangi-${data.produk_id}`);
+    const qty = document.getElementById(`qty-${data.produk_id}`);
+    button.classList.add("hidden");
+    qty.textContent = data.qty_after;
+    total_div.textContent = data.total_amount;
+    toast.show({
+      type: "success",
+      title: "Berhasil menyimpan data",
+      message: `Qty ${produk_nama} sekarang adalah ${data.qty_after}`,
+    });
+    errToast.remove();
+  } catch (error) {
+    toast.show({
+      type: "error",
+      title: "Gagal!",
+      message: "Terjadi kesalahan saat update data.",
+    });
   }
 }

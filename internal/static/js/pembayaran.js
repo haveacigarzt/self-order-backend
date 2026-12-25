@@ -7,10 +7,13 @@ document
 
 const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 const noMeja = document.querySelector('meta[name="nomor-meja"]').content;
+const idPesanan = document.querySelector('meta[name="id-pesanan"]').content;
 
 function closePembayaran() {
   window.location.href = `/meja/${noMeja}`;
 }
+
+const errToast = new Toast();
 
 pembayaran.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -70,7 +73,11 @@ pembayaran.addEventListener("submit", async (e) => {
     });
   } catch (error) {
     console.error(error);
-    alert("Gagal menambahkan pembayaran. Silakan coba kembali.");
+    errToast.show({
+      type: "error",
+      title: "Gagal membuat pembayaran.",
+      message: error.message,
+    });
   } finally {
     simpanButton.disabled = false;
   }
@@ -79,12 +86,24 @@ pembayaran.addEventListener("submit", async (e) => {
 const expiresDiv = document.getElementById("expires_countdown");
 const expiresTime = new Date(expiresDiv.dataset.expires).getTime();
 
+let countdownInterval = null;
+let isCancelling = false;
+
 const updateCountdown = () => {
   const remaining = expiresTime - Date.now();
 
   if (remaining <= 0) {
     expiresDiv.innerHTML = "00:00";
-    clearInterval(countdownInterval);
+
+    if (countdownInterval) {
+      clearInterval(countdownInterval);
+    }
+
+    if (!isCancelling) {
+      isCancelling = true;
+      batalkanPesanan(idPesanan);
+    }
+
     return;
   }
 
@@ -96,27 +115,29 @@ const updateCountdown = () => {
 
 updateCountdown();
 
-const countdownInterval = setInterval(updateCountdown, 1000);
+if (!isCancelling && Date.now() < expiresTime) {
+  countdownInterval = setInterval(updateCountdown, 1000);
+}
 
 async function batalkanPesanan(id) {
   const url = `/meja/${noMeja}/pesanan/${id}`;
+
   try {
     const response = await fetch(url, {
       method: "PATCH",
       headers: {
         "X-CSRF-Token": csrfToken,
         "X-Requested-With": "XMLHttpRequest",
-        "Redirect-Route": `/meja/${noMeja}`,
       },
     });
+
     if (!response.ok) {
-      console.log(response);
-      throw new Error("Gagal menambahkan pesanan");
+      throw new Error("Gagal membatalkan pesanan");
     }
-    window.location.href = response.url;
+
+    window.location.href = `/meja/${noMeja}`;
   } catch (error) {
     console.error(error);
-    alert("Gagal menambahkan pembayaran. Silakan coba kembali.");
-  } finally {
+    isCancelling = false;
   }
 }

@@ -1,4 +1,8 @@
 {{define "pesanan-status"}}
+{{ if eq .Status "cancelled" }}
+<!-- Cancelled -->
+<p class="text-center italic">Pesanan dibatalkan.</p>
+{{ else }}
 <!-- Paid -->
 <div class="flex items-start">
   <div class="relative shrink-0 flex flex-col items-center z-10">
@@ -188,5 +192,6 @@
       </div>
     </div>
   </div>
+{{ end }}
 {{ end }}
 {{end}}

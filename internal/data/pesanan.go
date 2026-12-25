@@ -69,6 +69,10 @@ type PesananProdukInput struct {
 	Quantity *int    `json:"quantity"`
 }
 
+type PesananProdukReduce struct {
+	ReduceBy *int `json:"reduce_by"`
+}
+
 type CartItem struct {
 	ProdukID int64
 	Quantity uint16
@@ -104,6 +108,11 @@ func ValidatePesananProduk(v *validator.Validator, input *PesananProdukInput) {
 	if input.Catatan != nil {
 		v.Check(len(*input.Catatan) <= 1000, "catatan", "maksimal 1000 karakter")
 	}
+}
+
+func ValidatePesananProdukReduce(v *validator.Validator, input *PesananProdukReduce) {
+	v.Check(input.ReduceBy != nil, "reduce_by", "harus diisi")
+	v.Check(input.ReduceBy == nil || *input.ReduceBy > 0, "reduce_by", "harus lebih besar dari 0")
 }
 
 func ToCartItems(items []PesananProduk) []CartItem {
@@ -142,6 +151,10 @@ type PembayaranResponse struct {
 	Token       string `json:"token"`
 	RedirectURL string `json:"redirect_url"`
 	PesananID   int64  `json:"pesanan_id"`
+}
+
+type PembayaranErrorResponse struct {
+	Error string `json:"error"`
 }
 
 type PesananModel struct {
@@ -309,7 +322,7 @@ func (m PesananModel) GetPesananProdukByIDTransaksiPending(token string, nomorMe
 		return 0, nil, err
 	}
 
-	fmt.Println(pesanan.ID)
+	// fmt.Println(pesanan.ID)
 
 	query = `
     SELECT
@@ -1003,6 +1016,116 @@ func (m PesananModel) DeletePesananProduk(produkId int64, pesananId int64) error
 
 }
 
+func (m PesananModel) ReducePesananProduk(
+	produkId int64,
+	pesananId int64,
+	reduceBy int,
+) (int, decimal.Decimal, error) {
+
+	if produkId < 1 || pesananId < 1 || reduceBy < 1 {
+		return 0, decimal.Zero, ErrRecordNotFound
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	tx, err := m.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, decimal.Zero, err
+	}
+	defer tx.Rollback()
+
+	// 1. Lock pesanan agar tidak dimodifikasi bersamaan.
+	var orderID int64
+
+	err = tx.QueryRowContext(ctx, `
+		SELECT id
+		FROM pesanan
+		WHERE id = $1
+		FOR UPDATE
+	`, pesananId).Scan(&orderID)
+
+	if err != nil {
+		return 0, decimal.Zero, err
+	}
+
+	// 2. Kurangi qty atau hapus produk jika qty habis.
+	query := `
+		DELETE FROM pesanan_produk
+		WHERE produk_id = $2
+			AND pesanan_id = $3
+			AND qty = $1
+	`
+
+	result, err := tx.ExecContext(ctx, query, reduceBy, produkId, pesananId)
+	if err != nil {
+		return 0, decimal.Zero, err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return 0, decimal.Zero, err
+	}
+
+	qtyAfter := 0
+
+	if rowsAffected == 0 {
+		query = `
+			UPDATE pesanan_produk
+			SET qty = qty - $1
+			WHERE produk_id = $2
+					AND pesanan_id = $3
+					AND qty > $1
+			RETURNING qty
+		`
+
+		err = tx.QueryRowContext(
+			ctx,
+			query,
+			reduceBy,
+			produkId,
+			pesananId,
+		).Scan(&qtyAfter)
+
+		if err != nil {
+			return 0, decimal.Zero, err
+		}
+	}
+
+	// 3. Hitung ulang total pesanan.
+	var totalAmount decimal.Decimal
+
+	err = tx.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(subtotal), 0)
+		FROM pesanan_produk
+		WHERE pesanan_id = $1
+	`, pesananId).Scan(&totalAmount)
+
+	if err != nil {
+		return 0, decimal.Zero, err
+	}
+
+	// 4. Update total_amount.
+	_, err = tx.ExecContext(ctx, `
+		UPDATE pesanan
+		SET total_amount = $1,
+			updated_at = NOW()
+		WHERE id = $2
+	`, totalAmount, pesananId)
+
+	if err != nil {
+		return 0, decimal.Zero, err
+	}
+
+	// 5. Commit.
+	err = tx.Commit()
+	if err != nil {
+		return 0, decimal.Zero, err
+	}
+
+	return qtyAfter, totalAmount, nil
+}
+
 func (m PesananModel) Update(ctx context.Context, tx *sql.Tx, pesananId int64, status string) error {
 	query := `
         UPDATE pesanan
@@ -1362,7 +1485,7 @@ func (m ProdukModel) ReserveCartTx(
 	var expiresAt time.Time
 
 	err := tx.QueryRowContext(ctx, `
-        SELECT NOW() + INTERVAL '20 minutes'
+        SELECT NOW() + INTERVAL '5 minutes'
     `).Scan(&expiresAt)
 	if err != nil {
 		return time.Time{}, err

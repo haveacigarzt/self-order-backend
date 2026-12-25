@@ -74,41 +74,44 @@
               <div class="font-bold">Ordered items ({{ .TotalQty }})</div>
               <button id="add_item_cart" class="px-2 py-0.5 rounded text-sm shadow bg-primary">+ Add item</button>
             </div>
-            <div class="border border-gray-300 rounded-lg">
+            <div class="flex flex-col gap-3">
               {{ range.PesananProduk }}
-                <div class="p-2 border-b border-gray-300 last:border-b-0 flex gap-3">
-                  <div class="flex-1">
-                    {{ if (index .Produk.Gambar 0).FilePath }}
-                      <img
-                          src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
-                          alt=""
-                          class="aspect-square object-cover rounded-lg"
-                      >
-                      {{ else }}
-                      <img
-                          src="/static/img/placeholder.svg"
-                          alt="Placeholder"
-                          class="aspect-square object-cover rounded-lg"
-                      >
-                    {{ end }}
-                  </div>
-                  <div class="flex-6">
-                    <div class="flex justify-between gap-3">
-                      <div class="truncate">{{ .Produk.Nama }}</div>
-                      <button class="px-2 py-0.5 rounded border border-primary text-sm edit-button" data-produk="{{ .Produk | toJSON}}">Edit</button>
-                    </div>
-                    <div class="text-sm font-light">
-                      <span data-harga={{ .HargaSaatPesan }}></span> &times; {{ .Produk.Qty }}
-                    </div>
-                    <div class="text-sm italic font-light">
-                      <i class="fa-regular fa-note-sticky"></i>
-                      {{ if .Produk.Catatan }}
-                          {{ .Produk.Catatan }}
-                      {{ else }}
-                          No notes yet
+                <div class="flex gap-2">
+                  <div class="p-2 border border-gray-300 rounded-lg last:border-b-0 flex gap-3 flex-10 edit-button" data-produk="{{ .Produk | toJSON}}">
+                    <div class="flex-1">
+                      {{ if (index .Produk.Gambar 0).FilePath }}
+                        <img
+                            src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
+                            alt=""
+                            class="aspect-square object-cover rounded-lg"
+                        >
+                        {{ else }}
+                        <img
+                            src="/static/img/placeholder.svg"
+                            alt="Placeholder"
+                            class="aspect-square object-cover rounded-lg"
+                        >
                       {{ end }}
                     </div>
+                    <div class="flex-6">
+                      <div class="flex justify-between gap-3">
+                        <div class="truncate">{{ .Produk.Nama }}</div>
+                        <button class="px-2 py-0.5 rounded border border-primary text-sm">Edit</button>
+                      </div>
+                      <div class="text-sm font-light">
+                        <span data-harga={{ .HargaSaatPesan }}></span> &times; <span id="qty-{{.Produk.ID}}">{{ .Produk.Qty }}</span>
+                      </div>
+                      <div class="text-sm italic font-light">
+                        <i class="fa-regular fa-note-sticky"></i>
+                        {{ if .Produk.Catatan }}
+                            {{ .Produk.Catatan }}
+                        {{ else }}
+                            No notes yet
+                        {{ end }}
+                      </div>
+                    </div>
                   </div>
+                  <button type="button" class="bg-red-100 border border-red-300 rounded p-3 shadow flex-1 hidden" onclick="kurangiQty(event, '{{.Produk.ID}}', '{{.Produk.Nama}}')" id="button-kurangi-{{.Produk.ID}}"></button>
                 </div>
               {{ end }}
             </div>
@@ -119,7 +122,7 @@
           <div class="flex justify-between gap-3 p-4 bg-gray-100 border-y border-gray-300">
               <div>
                 <div class="-mb-1">Total</div>
-                <div class="text-2xl">{{.Total}}</div>
+                <div class="text-2xl" id="total_div">{{.Total}}</div>
               </div>
               <div class="my-auto">
                 <button class="bg-primary rounded p-3 shadow" onclick="fetchHalamanPembayaran()">
