@@ -1,6 +1,6 @@
 {{ define "modal-produk"}}
 <div
-    id="add-menu" class="add-menu mx-auto max-w-125 min-w-0"
+    id="add-menu" class="add-menu"
     >
     <form
         id="add_menu_form"
@@ -8,7 +8,7 @@
     >
         <div class="flex flex-col gap-3 mb-25">
             <!-- Header -->
-            <div class="px-4 flex items-center justify-between">
+            <div class="px-4 flex items-center justify-between mx-auto w-full max-w-125 min-w-0">
                 <h2 class="text-lg font-semibold">Atur pesanan</h2>
 
                 <button
@@ -21,55 +21,55 @@
                 </button>
             </div>
             <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
-            <div class="mx-4 shadow rounded-lg">
-            <!-- Product Image -->
-            <div class="relative">
-                <img
-                    id="modal_produk_image"
-                    src=""
-                    alt=""
-                    class="aspect-video w-full rounded-lg object-cover"
-                />
-                <button
-                    type="button"
-                    class="absolute left-2 top-2 z-10 rounded-md
-                            bg-white/80 px-2 py-1 text-sm shadow"
-                            id="button_max_image"
-                >
-                    <i class="fa-solid fa-expand"></i>
-                </button>
+            <div class="shadow rounded-lg px-4 mx-auto w-full max-w-125 min-w-0">
+                <!-- Product Image -->
+                <div class="relative">
+                    <img
+                        id="modal_produk_image"
+                        src=""
+                        alt=""
+                        class="aspect-video w-full rounded-lg object-cover"
+                    />
+                    <button
+                        type="button"
+                        class="absolute left-2 top-2 z-10 rounded-md
+                                bg-white/80 px-2 py-1 text-sm shadow"
+                                id="button_max_image"
+                    >
+                        <i class="fa-solid fa-expand"></i>
+                    </button>
+                </div>
+
+                <!-- Product Information -->
+                <div class="p-3">
+                    <h3
+                        id="modal_produk_nama"
+                        class="text-xl font-semibold"
+                    ></h3>
+
+                    <p
+                        id="modal_produk_deskripsi"
+                        class="mt-1 text-sm text-neutral-400"
+                    ></p>
+
+                    <p
+                        class="mt-1 text-neutral-400"
+                    >Stok: <span id="modal_produk_stok">17</span></p>
+
+                    <p
+                        id="modal_produk_harga"
+                        class="mt-2 text-lg font-bold text-primary"
+                    ></p>
+                </div>
             </div>
-
-            <!-- Product Information -->
-            <div class="p-3">
-                <h3
-                    id="modal_produk_nama"
-                    class="text-xl font-semibold"
-                ></h3>
-
-                <p
-                    id="modal_produk_deskripsi"
-                    class="mt-1 text-sm text-neutral-400"
-                ></p>
-
-                <p
-                    class="mt-1 text-neutral-400"
-                >Stok: <span id="modal_produk_stok">17</span></p>
-
-                <p
-                    id="modal_produk_harga"
-                    class="mt-2 text-lg font-bold text-primary"
-                ></p>
-            </div>
-            </div>
-            <div class="px-4">
+            <div class="px-4 mx-auto w-full max-w-125 min-w-0">
                 <p class="mb-1">Notes (Opsional)</p>
                 <textarea name="catatan" id="notes_input" class="resize-none w-full border border-primary rounded p-2 text-sm placeholder:italic" placeholder="Type your message here." maxlength="255" ></textarea>
             </div>
         </div>
 
-        <div class="fixed bottom-0 inset-x-0 z-50">
-            <div class="flex justify-between gap-3 p-4 bg-gray-100 border-y border-gray-300">
+        <div class="fixed bottom-0 inset-x-0 z-50 bg-gray-100 border-y border-gray-300">
+            <div class="flex justify-between gap-3 p-4 mx-auto w-full max-w-125 min-w-0">
                 <button type="button" id="hapus_button" class="bg-white border-primary rounded px-2 text-sm shadow">Hapus</button>
                 <div class="flex justify-center items-center gap-8">
                 <button type="button" class="w-9 h-9 rounded-full border border-gray-300" id="button_decrement">

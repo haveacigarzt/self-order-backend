@@ -457,7 +457,7 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -1028,14 +1028,28 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 
 	fmt.Println("masuk 1")
 
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	tx, txErr := app.models.DB.BeginTx(ctx, nil)
+	if txErr != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	defer tx.Rollback()
+
 	// Ambil pembayaran dari DB
-	pembayaran, dbErr := app.models.Pembayaran.GetByOrderID(notification.OrderID)
+	pembayaran, dbErr := app.models.Pembayaran.GetByOrderID(ctx, tx, notification.OrderID)
 	if dbErr != nil {
+		if errors.Is(dbErr, data.ErrRecordNotFound) {
+			// Pembayaran tidak ditemukan.
+			// Catat sebagai transaksi yang tidak dikenal.
+			app.serverErrorResponse(w, r, dbErr)
+			return
+		}
 		app.serverErrorResponse(w, r, dbErr)
 		return
 	}
-
-	fmt.Println("masuk 2")
 
 	// Marshal payment details
 	paymentDetails, marshalDetailsErr := json.Marshal(details)
@@ -1044,8 +1058,6 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		return
 	}
 
-	fmt.Println("masuk 3")
-
 	// Convert gross amount
 	grossAmount, decimalErr := decimal.NewFromString(notification.GrossAmount)
 	if decimalErr != nil {
@@ -1053,14 +1065,10 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		return
 	}
 
-	fmt.Println("masuk 4")
-
 	if !grossAmount.Equal(pembayaran.GrossAmount) {
 		app.errorResponse(w, r, http.StatusBadRequest, "Invalid gross amount")
 		return
 	}
-
-	fmt.Println("masuk 5")
 
 	// Update pembayaran
 	pembayaranNew := &data.Pembayaran{
@@ -1076,16 +1084,6 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		PaymentDetails:    paymentDetails,
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-	defer cancel()
-
-	tx, txErr := app.models.DB.BeginTx(ctx, nil)
-	if txErr != nil {
-		app.serverErrorResponse(w, r, err)
-		return
-	}
-	defer tx.Rollback()
-
 	// Lock baris pesanan
 	pesanan, dbErr := app.models.Pesanan.GetByIDForUpdateTX(
 		ctx, tx, pembayaran.PesananID,
@@ -1097,12 +1095,32 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 
 	fmt.Println("masuk 6")
 
+	// Lock baris reservasi_stok
+	reservasiStok, dbErr := app.models.ReservasiStok.GetByPesananIDForUpdateTX(
+		ctx, tx, pesanan.ID,
+	)
+	if dbErr != nil {
+		app.serverErrorResponse(w, r, dbErr)
+		return
+	}
+
+	// Lock baris produk
+	dbErr = app.models.Produk.GetByReservasiListForUpdateTX(
+		ctx, tx, *reservasiStok,
+	)
+	if dbErr != nil {
+		app.serverErrorResponse(w, r, dbErr)
+		return
+	}
+
+	fmt.Println("masuk 7")
+
 	updateErr := app.models.Pembayaran.UpdateByOrderID(ctx, tx, pembayaranNew)
 	if updateErr != nil {
 		app.serverErrorResponse(w, r, updateErr)
 		return
 	}
-	fmt.Println("masuk 7")
+	fmt.Println("masuk 8")
 
 	// Tentukan apakah pembayaran berhasil
 	paymentSuccess := false
@@ -1133,17 +1151,17 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 			app.serverErrorResponse(w, r, dbErr)
 			return
 		}
-		fmt.Println("masuk 8")
+		fmt.Println("masuk 9")
 
 		// 2. Kurangi stok produk.
 		dbErr = app.models.Produk.UpdateStokByPesananIDTX(
-			ctx, tx, pesanan.ID,
+			ctx, tx, *reservasiStok,
 		)
 		if dbErr != nil {
 			app.serverErrorResponse(w, r, dbErr)
 			return
 		}
-		fmt.Println("masuk 9")
+		fmt.Println("masuk 10")
 
 		// 3. Update status pesanan.
 		dbErr = app.models.Pesanan.Update(
@@ -1170,6 +1188,8 @@ func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *ht
 		app.serverErrorResponse(w, r, err)
 		return
 	}
+
+	// bikin data untuk websocket "new-order"
 
 	var inputSearch struct {
 		Nama string
@@ -1356,7 +1376,7 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return

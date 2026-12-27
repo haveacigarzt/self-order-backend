@@ -170,7 +170,7 @@ function openAddMenu(produk) {
     produkThumbnail.src = `/static/uploads/${selectedProduk.gambar[0].filepath}`;
     produkThumbnail.alt = "product image";
   } else {
-    produkThumbnail.src = "/static/img/placeholder.svg";
+    produkThumbnail.src = "https://placehold.co/50";
     produkThumbnail.alt = "placeholder image";
   }
 

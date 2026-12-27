@@ -97,6 +97,9 @@ func (app *application) showProdukHandler(w http.ResponseWriter, r *http.Request
 		produk.Gambar[g.Urutan-1].FilePath = g.FilePath
 	} // Inisialisasi 5 slot gambar
 	produk.Gambar = make([]data.ProdukGambar, 5)
+	produk.HargaFormatted = formatRupiah(
+		decimal.NewFromInt(int64(produk.Harga)),
+	)
 
 	for i := range produk.Gambar {
 		produk.Gambar[i].Urutan = int16(i + 1)
@@ -117,7 +120,7 @@ func (app *application) showProdukHandler(w http.ResponseWriter, r *http.Request
 		"GrupProduk": grupProduk,
 	}
 
-	result, err := json.MarshalIndent(viewData, "", "  ")
+	result, err := json.MarshalIndent(produk, "", "  ")
 	if err != nil {
 		log.Println(err)
 		return
@@ -152,14 +155,34 @@ func (app *application) createProdukHandler(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	if value := r.FormValue("harga"); value != "" {
-		harga, err := strconv.ParseUint(value, 10, 32)
+	if value := r.FormValue("harga_awal"); value != "" {
+		HargaAwal, err := strconv.ParseUint(value, 10, 32)
 		if err != nil {
 			app.badRequestResponse(w, r, err)
 			return
 		}
+		produk.HargaAwal = uint32(HargaAwal)
+	}
 
-		produk.Harga = uint32(harga)
+	if value := r.FormValue("diskon"); value != "" {
+		diskon, err := strconv.ParseUint(value, 10, 32)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+		produk.Diskon = uint32(diskon)
+	}
+
+	harga := uint64(produk.HargaAwal) * uint64(100-produk.Diskon)
+	produk.Harga = uint32((harga + 50) / 100)
+
+	if value := r.FormValue("estimasi_waktu_pembuatan"); value != "" {
+		estimasi, err := strconv.ParseUint(value, 10, 32)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+		produk.EstimasiWaktuPembuatan = uint32(estimasi)
 	}
 
 	if value := r.FormValue("stok"); value != "" {
@@ -216,11 +239,13 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 	}
 
 	var input struct {
-		Nama      string `form:"nama"`
-		Deskripsi string `form:"deskripsi"`
-		GrupID    int64  `form:"grup_id"`
-		Harga     uint32 `form:"harga"`
-		Stok      uint16 `form:"stok"`
+		Nama                   string `form:"nama"`
+		Deskripsi              string `form:"deskripsi"`
+		GrupID                 int64  `form:"grup_id"`
+		HargaAwal              uint32 `form:"harga_awal"`
+		Stok                   uint16 `form:"stok"`
+		Diskon                 uint32 `form:"diskon"`
+		EstimasiWaktuPembuatan uint32 `form:"estimasi_waktu_pembuatan"`
 	}
 
 	input.Nama = r.FormValue("nama")
@@ -234,13 +259,31 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	if value := r.FormValue("harga"); value != "" {
-		harga, err := strconv.ParseUint(value, 10, 32)
+	if value := r.FormValue("harga_awal"); value != "" {
+		HargaAwal, err := strconv.ParseUint(value, 10, 32)
 		if err != nil {
 			app.badRequestResponse(w, r, err)
 			return
 		}
-		input.Harga = uint32(harga)
+		input.HargaAwal = uint32(HargaAwal)
+	}
+
+	if value := r.FormValue("diskon"); value != "" {
+		diskon, err := strconv.ParseUint(value, 10, 32)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+		input.Diskon = uint32(diskon)
+	}
+
+	if value := r.FormValue("estimasi_waktu_pembuatan"); value != "" {
+		estimasi, err := strconv.ParseUint(value, 10, 32)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+		input.EstimasiWaktuPembuatan = uint32(estimasi)
 	}
 
 	if value := r.FormValue("stok"); value != "" {
@@ -256,8 +299,12 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 	produk.Slug = app.generateSlug(input.Nama)
 	produk.Deskripsi = input.Deskripsi
 	produk.GrupID = input.GrupID
-	produk.Harga = input.Harga
+	produk.HargaAwal = input.HargaAwal
+	harga := uint64(input.HargaAwal) * uint64(100-input.Diskon)
+	produk.Harga = uint32((harga + 50) / 100)
+	produk.EstimasiWaktuPembuatan = input.EstimasiWaktuPembuatan
 	produk.Stok = input.Stok
+	produk.Diskon = input.Diskon
 
 	v := validator.New()
 
@@ -329,17 +376,17 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 	input.Nama = app.readString(qs, "nama", "")
 
 	input.Filters.Page = app.readInt(qs, "page", 1, v)
-	input.Filters.PageSize = app.readInt(qs, "page_size", 20, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
 
-	input.Filters.Sort = app.readString(qs, "sort", "id")
-	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
+	input.Filters.Sort = app.readString(qs, "sort", "-diskon")
+	input.Filters.SortSafelist = []string{"-diskon", "harga", "-terjual", "-created_at"}
 
 	if data.ValidateFilters(v, input.Filters); !v.Valid() {
 		app.failedValidationResponse(w, r, v.Errors)
 		return
 	}
 
-	produkList, metadata, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	produkList, metadata, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -432,6 +479,9 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 		index, exists := groupIndex[produk.GrupID]
 		produk.Qty = produkQty[produk.ID]
 		produk.Catatan = produkCatatan[produk.ID]
+		produk.HargaFormatted = formatHarga(produk.Harga)
+		produk.HargaAwalFormatted = formatRupiah(decimal.NewFromInt(int64(produk.HargaAwal)))
+		produk.TerjualFormatted = formatTerjual(int64(produk.Terjual))
 
 		if !exists {
 			index = len(groups)
@@ -458,11 +508,12 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 		"CSRFToken":     nosurf.Token(r),
 		"Reserved":      reserved,
 		"Expires":       expires,
+		"IsGroup":       true,
 	}
 
 	// fmt.Println(reserved)
 
-	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
+	// result, err := json.MarshalIndent(groups, "", "  ")
 	// if err != nil {
 	// 	log.Println(err)
 	// 	return
@@ -477,6 +528,226 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 		app.serverErrorResponse(w, r, err)
 		return
 	}
+}
+
+func (app *application) listProdukHandlerFetch(w http.ResponseWriter, r *http.Request) {
+	if !isFetch(r) {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	nomorMeja, err := app.readNomorMeja(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	var input struct {
+		Nama    string
+		IsGroup bool
+		data.Filters
+	}
+
+	v := validator.New()
+
+	qs := r.URL.Query()
+
+	input.Nama = app.readString(qs, "nama", "")
+
+	input.IsGroup = app.readBool(qs, "is_group", true)
+
+	input.Filters.Page = app.readInt(qs, "page", 1, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
+
+	input.Filters.Sort = app.readString(qs, "sort", "-diskon")
+	input.Filters.SortSafelist = []string{"-diskon", "harga", "-terjual", "-created_at"}
+
+	if data.ValidateFilters(v, input.Filters); !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
+		return
+	}
+
+	app.logger.Info("Query parameter",
+		"sort", input.Filters.Sort,
+		"is_group", input.IsGroup,
+		"nama", input.Nama,
+	)
+
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, input.IsGroup)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// Kumpulkan ID produk
+	produkIDs := make([]int64, 0, len(produkList))
+
+	for _, produk := range produkList {
+		produkIDs = append(produkIDs, produk.ID)
+	}
+
+	// Ambil seluruh gambar sekaligus
+	gambarMap, err := app.models.Gambar.GetAllByProdukIDs(produkIDs)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	// Masukkan gambar ke setiap produk
+	for i := range produkList {
+		produkList[i].Gambar = buildProdukGambar(
+			gambarMap[produkList[i].ID],
+		)
+	}
+
+	// Ambil pesanan
+	// var pesananProduk *[]data.PesananProduk
+	var total decimal.Decimal
+	var totalQty uint16
+	produkQty := make(map[int64]uint16)
+	produkCatatan := make(map[int64]string)
+
+	// reserved := false
+	// var expires time.Time
+
+	cookie, err := r.Cookie("transaction_id")
+	if err == nil && cookie.Value != "" {
+		_, pesananProduk, err := app.models.Pesanan.GetPesananProdukByIDTransaksiPending(strconv.Itoa(nomorMeja)+"-"+cookie.Value, nomorMeja)
+		if err != nil {
+			if errors.Is(err, data.ErrRecordNotFound) {
+				pesananProduk = &[]data.PesananProduk{}
+			} else {
+				app.serverErrorResponse(w, r, err)
+				return
+			}
+		}
+		for i := range *pesananProduk {
+			item := &(*pesananProduk)[i]
+			total = total.Add(item.Subtotal)
+			totalQty += item.Produk.Qty
+			produkQty[item.Produk.ID] = item.Produk.Qty
+			produkCatatan[item.Produk.ID] = item.Produk.Catatan
+			for _, produk := range produkList {
+				if item.Produk.ID == produk.ID {
+					item.Produk.Gambar = produk.Gambar
+					break
+				}
+			}
+			for i := range item.ProdukTerkait {
+				produkTerkait := &item.ProdukTerkait[i]
+				for _, produk := range produkList {
+					if produkTerkait.ID == produk.ID {
+						produkTerkait.Gambar = produk.Gambar
+						break
+					}
+				}
+			}
+		}
+		// 2. Periksa reservasi aktif dalam transaksi yang sama.
+		// reservasi, err := app.models.ReservasiStok.GetReservasiStokActive(pesananID)
+		// if err != nil {
+		// 	app.serverErrorResponse(w, r, err)
+		// 	return
+		// }
+
+		// if len(reservasi) != 0 {
+		// 	reserved = true
+		// 	expires = reservasi[0].ExpiresAt
+		// }
+	} else {
+		// pesananProduk = &[]data.PesananProduk{}
+	}
+
+	groups := make([]data.ProdukGroup, 0)
+
+	groupIndex := make(map[int64]int)
+
+	for _, produk := range produkList {
+		index, exists := groupIndex[produk.GrupID]
+		produk.Qty = produkQty[produk.ID]
+		produk.Catatan = produkCatatan[produk.ID]
+		produk.HargaFormatted = formatHarga(produk.Harga)
+		produk.HargaAwalFormatted = formatRupiah(decimal.NewFromInt(int64(produk.HargaAwal)))
+		produk.TerjualFormatted = formatTerjual(int64(produk.Terjual))
+
+		if !exists {
+			index = len(groups)
+
+			groupIndex[produk.GrupID] = index
+
+			groups = append(groups, data.ProdukGroup{
+				GrupID:   produk.GrupID,
+				GrupNama: produk.GrupNama,
+				Produk:   make([]*data.Produk, 0),
+			})
+		}
+
+		groups[index].Produk = append(groups[index].Produk, produk)
+	}
+
+	viewData := map[string]any{
+		"Groups":     groups,
+		"Sort":       input.Filters.Sort,
+		"IsGroup":    input.IsGroup,
+		"ProdukList": produkList,
+		// "Metadata":      metadata,
+		// "NomorMeja":     nomorMeja,
+		// "PesananProduk": pesananProduk,
+		// "Total":         formatRupiah(total),
+		// "TotalQty":      totalQty,
+		// "CSRFToken":     nosurf.Token(r),
+		// "Reserved":      reserved,
+		// "Expires":       expires,
+	}
+
+	// fmt.Println(reserved)
+
+	// _, err = json.MarshalIndent(viewData, "", "  ")
+	// if err != nil {
+	// 	log.Println(err)
+	// 	return
+	// }
+
+	// fmt.Println(input.IsGroup)
+
+	// result, err := json.MarshalIndent(produkList, "", "  ")
+	// if err != nil {
+	// 	log.Println(err)
+	// 	return
+	// }
+
+	// fmt.Println(string(result))
+
+	htmlList, err := app.renderToString("produk-list", viewData)
+	if err != nil {
+		app.logger.Error("gagal render produk list", "error", err)
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	response, err := json.Marshal(map[string]any{
+		"html": htmlList,
+	})
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+
+	_, err = w.Write(response)
+	if err != nil {
+		app.logger.Error("gagal mengirim response JSON", "error", err)
+	}
+
+	// templateName := "produk"
+
+	// err = app.render(w, r, http.StatusOK, templateName, viewData)
+	// if err != nil {
+	// 	app.serverErrorResponse(w, r, err)
+	// 	return
+	// }
 }
 
 func (app *application) updateGambarProdukHandler(w http.ResponseWriter, r *http.Request) {
@@ -674,7 +945,7 @@ func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return

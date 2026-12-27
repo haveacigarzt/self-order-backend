@@ -15,10 +15,10 @@
   </head>
   <body class="min-h-screen">
     {{ $csrfToken := .CSRFToken }}
-    <main class="mx-auto max-w-125 min-w-0 bg-white">
+    <main class="bg-white">
 
       <div class="flex flex-col gap-3 py-4 max-h-screen overflow-y-auto">
-        <div class="px-4 flex items-center">
+        <div class="px-4 md:px-10 flex items-center">
           <button
           id="close_cart"
           type="button"
@@ -30,11 +30,12 @@
           <h2 class="text-lg font-semibold">Edit produk</h2>
         </div>
         <div class="bg-linear-to-t from-white to-gray-200 h-2 shrink-0"></div>
-        <div class="px-4">
+        <div class="px-4 md:px-10 flex flex-col md:flex-row md:gap-5">
           <form
             action="/admin/produk/{{.Produk.ID}}"
             method="POST"
-            class="mb-5 px-2 pb-5 border-b border-gray-300"
+            class="flex-1 mb-5 px-2 pb-5 border-b border-gray-300 md:border-none"
+            id="produk-form"
           >
             <input
                 type="hidden"
@@ -101,26 +102,6 @@
                 >{{.Produk.Deskripsi}}</textarea>
               </div>
 
-              <!-- Harga -->
-              <div>
-                <label for="harga" class="block  font-medium mb-1.5">
-                  Harga (Rp)
-                </label>
-                <input
-                  type="number"
-                  id="harga"
-                  name="harga"
-                  value="{{.Produk.Harga}}"
-                  min="0"
-                  max="2000000"
-                  step="1"
-                  required
-                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
-                   outline-none focus:border-primary"
-                  placeholder="Contoh: 25000"
-                >
-              </div>
-
               <!-- Stok -->
               <div>
                 <label for="stok" class="block  font-medium mb-1.5">
@@ -140,6 +121,72 @@
                   placeholder="Masukkan stok produk"
                 >
               </div>
+              <!-- Harga -->
+              <div>
+                <label for="estimasi_waktu_pembuatan" class="block  font-medium mb-1.5">
+                  Estimasi Waktu Pembuatan (Menit)
+                </label>
+                <input
+                  type="number"
+                  id="estimasi_waktu_pembuatan"
+                  name="estimasi_waktu_pembuatan"
+                  value="{{.Produk.EstimasiWaktuPembuatan}}"
+                  min="0"
+                  max="100"
+                  step="1"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary"
+                  placeholder="Contoh: 10"
+                >
+              </div>
+              <!-- Harga -->
+              <div>
+                <label for="harga_awal" class="block  font-medium mb-1.5">
+                  Harga Normal (Rp)
+                </label>
+                <input
+                  type="number"
+                  id="harga_awal"
+                  name="harga_awal"
+                  value="{{.Produk.HargaAwal}}"
+                  min="0"
+                  max="2000000"
+                  step="1"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary"
+                  placeholder="Contoh: 25000"
+                >
+              </div>
+
+              <!-- Harga -->
+              <div>
+                <label for="diskon" class="block  font-medium mb-1.5">
+                  Diskon (%)
+                </label>
+                <input
+                  type="number"
+                  id="diskon"
+                  name="diskon"
+                  value="{{.Produk.Diskon}}"
+                  min="0"
+                  max="100"
+                  step="1"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary"
+                  placeholder="Contoh: 45"
+                >
+              </div>
+
+              <!-- Harga -->
+              <div>
+                <label for="harga" class="block  font-medium mb-1.5">
+                  Harga Setelah Diskon
+                </label>
+                <div id="harga" class="font-semibold text-lg">{{ .Produk.HargaFormatted }}</div>
+              </div>
 
               <!-- Version (Optimistic Locking) -->
               <input
@@ -152,65 +199,68 @@
               <button
                 type="submit"
                 class="w-full rounded-lg bg-primary px-4 py-3 mt-2
-                 font-semibold text-white hover:opacity-90"
+                 font-semibold text-white hover:opacity-90" id="produk-form-submit"
+                 disabled
               >
                 Simpan Perubahan
               </button>
 
             </div>
           </form>
-          <p class="font-medium mb-2">Gambar produk</p>
-          <div class="grid grid-cols-2 gap-4 mb-5">
-            {{ $produk := .Produk }}  
-            {{ range .Produk.Gambar }}
-              <div class="flex flex-col gap-2 border border-gray-400 rounded p-3">
-                <div>
-                  {{ if .FilePath }}
-                    <img
-                      src="/static/uploads/{{ .FilePath }}"
-                      alt="Gambar produk"
-                      class="aspect-square object-cover rounded w-full old-img"
-                    >
-                  {{ else }}
-                    <div class="aspect-square flex items-center justify-center bg-gray-100 rounded-lg preview">
-                      <i class="fa-solid fa-image text-3xl text-gray-400"></i>
-                    </div>
-                  {{ end }}
-                </div>
-                <form
-                  action="/admin/produk/{{ $produk.ID }}/gambar/{{ .Urutan }}"
-                  method="POST"
-                  enctype="multipart/form-data"
-                >
-                  <input
-                      type="hidden"
-                      name="csrf_token"
-                      value="{{ $csrfToken }}"
-                  >
-                  <div class="flex flex-col gap-2">
-                    <label
-                      class="mb-0 text-sm font-medium"
-                      for="gambar_{{ .Urutan }}"
-                    >
-                      {{ if eq .Urutan 1 }}Thumbnail{{ else }}Gambar {{ .Urutan }}{{ end }}
-                    </label>
-  
-                    <input
-                      class="cursor-pointer border px-2 py-1 rounded bg-gray-300 shadow text-sm w-full"
-                      id="gambar_{{ .Urutan }}"
-                      name="gambar"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      required
-                    >
-  
-                    <button disabled type="submit" class="rounded bg-primary shadow py-1">
-                      Simpan
-                    </button>
+          <div class="flex-1">
+            <p class="font-medium mb-2">Gambar produk</p>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-5">
+              {{ $produk := .Produk }}  
+              {{ range .Produk.Gambar }}
+                <div class="flex flex-col gap-2 border border-gray-400 rounded p-3">
+                  <div>
+                    {{ if .FilePath }}
+                      <img
+                        src="/static/uploads/{{ .FilePath }}"
+                        alt="Gambar produk"
+                        class="aspect-square object-cover rounded w-full old-img"
+                      >
+                    {{ else }}
+                      <div class="aspect-square flex items-center justify-center bg-gray-100 rounded-lg preview">
+                        <i class="fa-solid fa-image text-3xl text-gray-400"></i>
+                      </div>
+                    {{ end }}
                   </div>
-                </form>
-              </div>
-            {{ end }}
+                  <form
+                    action="/admin/produk/{{ $produk.ID }}/gambar/{{ .Urutan }}"
+                    method="POST"
+                    enctype="multipart/form-data"
+                  >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ $csrfToken }}"
+                    >
+                    <div class="flex flex-col gap-2">
+                      <label
+                        class="mb-0 text-sm font-medium"
+                        for="gambar_{{ .Urutan }}"
+                      >
+                        {{ if eq .Urutan 1 }}Thumbnail{{ else }}Gambar {{ .Urutan }}{{ end }}
+                      </label>
+    
+                      <input
+                        class="cursor-pointer border px-2 py-1 rounded bg-gray-300 shadow text-sm w-full"
+                        id="gambar_{{ .Urutan }}"
+                        name="gambar"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        required
+                      >
+    
+                      <button disabled type="submit" class="rounded bg-primary shadow py-1">
+                        Simpan
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              {{ end }}
+            </div>
           </div>
         </div>
       </div>
@@ -250,6 +300,58 @@
       }
 
       document.getElementById("close_cart").addEventListener("click", close);
+      
+      const diskonInput = document.getElementById("diskon");
+      const hargaAwalInput = document.getElementById("harga_awal");
+      const hargaDiv = document.getElementById("harga");
+
+      const formatter = new Intl.NumberFormat("id-ID", {
+        style: "currency",
+        currency: "IDR",
+        maximumFractionDigits: 0,
+      });
+
+      function updateHarga() {
+        const hargaNormal = Number(hargaAwalInput.value) || 0;
+        const diskon = Number(diskonInput.value) || 0;
+        const diskonNormal = diskon > 90 ? 90 : diskon;
+        diskonInput.value = diskonNormal;
+
+        const hargaJual = Math.round(
+          hargaNormal * (100 - diskonNormal) / 100
+        );
+
+        hargaDiv.textContent = formatter.format(hargaJual);
+      }
+
+      hargaAwalInput.addEventListener("input", updateHarga);
+      diskonInput.addEventListener("input", updateHarga);
+
+      function getFormSnapshot(form) {
+        return JSON.stringify(
+          [...form.elements].map((element) => ({
+            name: element.name,
+            type: element.type,
+            value: element.value,
+            checked: element.checked,
+          }))
+        );
+      }
+
+      const form = document.getElementById("produk-form");
+      const submitButton = document.getElementById("produk-form-submit");
+
+      const initialSnapshot = getFormSnapshot(form);
+
+      function hasFormChanged() {
+        return initialSnapshot !== getFormSnapshot(form);
+      }
+
+      form.addEventListener("input", () => {
+        console.log(submitButton)
+        submitButton.disabled = !hasFormChanged()
+      });
+
     </script>
   </body>
 

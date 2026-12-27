@@ -88,7 +88,7 @@ const openModal = (pesanan) => {
     } else {
       img_component += `
             <img
-              src="/static/img/placeholder.svg"
+              src="https://placehold.co/50"
               alt="Placeholder"
               class="aspect-square object-cover rounded-lg"
             >

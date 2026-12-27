@@ -7,20 +7,19 @@
     <meta name="csrf-token" content="{{.CSRFToken}}">
     <meta name="nomor-meja" content="{{.NomorMeja}}">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+     <!-- <script src="/static/js/tw.js"></script> -->
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+     <!-- <link rel="stylesheet" href="/static/css/fa.min.css"> -->
     
     <link rel="stylesheet" href="/static/css/custom.css">
     <title>Cart</title>
   </head>
   <body class="min-h-screen">
-    <main class="mx-auto max-w-125 min-w-0 bg-white">
-      <div
-          class="flex flex-col gap-3 py-4 max-h-screen overflow-y-auto"
-      >
+    <main class="bg-white flex flex-col gap-3 py-4 max-h-screen overflow-y-auto">
         <div class="flex flex-col gap-3 mb-30">
           <!-- Header -->
-          <div class="px-4 flex items-center">
+          <div class="px-4 flex items-center mx-auto w-full max-w-125 min-w-0">
             <button
             id="close_cart"
             type="button"
@@ -32,7 +31,7 @@
             <h2 class="text-lg font-semibold">Cart</h2>
           </div>
           <div class="bg-linear-to-t from-white to-gray-200 h-2"></div>
-          <div class="px-4">
+          <div class="px-4 mx-auto w-full max-w-125 min-w-0">
             <div class="font-bold mb-2">
               Related menu
             </div>
@@ -49,7 +48,7 @@
                         >
                         {{ else }}
                         <img
-                            src="/static/img/placeholder.svg"
+                            src="https://placehold.co/50"
                             alt="Placeholder"
                             class="aspect-square object-cover rounded-lg"
                         >
@@ -69,7 +68,7 @@
               {{ end }}
             </div>
           </div>
-          <div class="px-4">
+          <div class="px-4 mx-auto w-full max-w-125 min-w-0">
             <div class="flex justify-between mb-3 mt-2">
               <div class="font-bold">Ordered items ({{ .TotalQty }})</div>
               <button id="add_item_cart" class="px-2 py-0.5 rounded text-sm shadow bg-primary">+ Add item</button>
@@ -87,7 +86,7 @@
                         >
                         {{ else }}
                         <img
-                            src="/static/img/placeholder.svg"
+                            src="https://placehold.co/50"
                             alt="Placeholder"
                             class="aspect-square object-cover rounded-lg"
                         >
@@ -117,9 +116,8 @@
             </div>
           </div>
         </div>
-
-        <div class="fixed bottom-0 inset-x-0 z-50 max-w-125 mx-auto">
-          <div class="flex justify-between gap-3 p-4 bg-gray-100 border-y border-gray-300">
+        <div class="fixed bottom-0 inset-x-0 z-50 bg-gray-100 border-y border-gray-300">
+          <div class="flex justify-between gap-3 p-4 w-full max-w-125 mx-auto">
               <div>
                 <div class="-mb-1">Total</div>
                 <div class="text-2xl" id="total_div">{{.Total}}</div>
@@ -132,7 +130,6 @@
               </div>
           </div>
           <div class="bg-linear-to-t from-white to-gray-200 h-3"></div>
-        </div>
       </div>
       {{template "modal-produk" .}}
     </main>

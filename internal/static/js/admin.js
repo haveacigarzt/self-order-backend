@@ -150,3 +150,27 @@ openModalButton.addEventListener("click", () => {
 closeModalButton.addEventListener("click", () => {
   closeAddMenu();
 });
+
+const diskonInput = document.getElementById("diskon");
+const hargaAwalInput = document.getElementById("harga_awal");
+const hargaDiv = document.getElementById("harga");
+
+const formatter = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  maximumFractionDigits: 0,
+});
+
+function updateHarga() {
+  const hargaNormal = Number(hargaAwalInput.value) || 0;
+  const diskon = Number(diskonInput.value) || 0;
+  const diskonNormal = diskon > 90 ? 90 : diskon;
+  diskonInput.value = diskonNormal;
+
+  const hargaJual = Math.round((hargaNormal * (100 - diskonNormal)) / 100);
+
+  hargaDiv.textContent = formatter.format(hargaJual);
+}
+
+hargaAwalInput.addEventListener("input", updateHarga);
+diskonInput.addEventListener("input", updateHarga);

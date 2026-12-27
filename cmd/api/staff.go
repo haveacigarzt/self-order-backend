@@ -29,7 +29,7 @@ func (app *application) staffMainHandler(w http.ResponseWriter, r *http.Request)
 	input.Nama = app.readString(qs, "nama", "")
 
 	input.Filters.Page = app.readInt(qs, "page", 1, v)
-	input.Filters.PageSize = app.readInt(qs, "page_size", 50, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
 
 	input.Filters.Sort = app.readString(qs, "sort", "id")
 	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
@@ -39,7 +39,7 @@ func (app *application) staffMainHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -393,7 +393,7 @@ func (app *application) staffMainFetchHandler(w http.ResponseWriter, r *http.Req
 	input.Nama = app.readString(qs, "nama", "")
 
 	input.Filters.Page = app.readInt(qs, "page", 1, v)
-	input.Filters.PageSize = app.readInt(qs, "page_size", 50, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
 
 	input.Filters.Sort = app.readString(qs, "sort", "id")
 	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
@@ -403,7 +403,7 @@ func (app *application) staffMainFetchHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -575,7 +575,7 @@ func (app *application) staffUpdateStatusHandler(w http.ResponseWriter, r *http.
 	input.Nama = app.readString(qs, "nama", "")
 
 	input.Filters.Page = app.readInt(qs, "page", 1, v)
-	input.Filters.PageSize = app.readInt(qs, "page_size", 50, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
 
 	input.Filters.Sort = app.readString(qs, "sort", "id")
 	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
@@ -585,7 +585,7 @@ func (app *application) staffUpdateStatusHandler(w http.ResponseWriter, r *http.
 		return
 	}
 
-	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return

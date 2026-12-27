@@ -159,3 +159,42 @@ func (m ReservasiStokModel) UpdateStatusTx(
 
 	return nil
 }
+
+func (m ReservasiStokModel) GetByPesananIDForUpdateTX(
+	ctx context.Context,
+	tx *sql.Tx,
+	pesananID int64,
+) (*[]ReservasiStok, error) {
+	// 1. Ambil seluruh reservasi stok berdasarkan pesanan_id.
+	query := `
+		SELECT produk_id, quantity
+		FROM reservasi_stok
+		WHERE pesanan_id = $1
+		FOR UPDATE
+	`
+
+	rows, err := tx.QueryContext(ctx, query, pesananID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var reservasiStok []ReservasiStok
+
+	for rows.Next() {
+		var r ReservasiStok
+
+		err := rows.Scan(&r.ProdukID, &r.Quantity)
+		if err != nil {
+			return nil, err
+		}
+
+		reservasiStok = append(reservasiStok, r)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return &reservasiStok, nil
+}

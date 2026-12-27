@@ -1,11 +1,30 @@
 {{define "produk-list"}}
+    <div id="nav-sentinel"></div>
     <nav
-        id="group-nav"
-        class="sticky top-0 z-50 -mx-5 bg-neutral-100 px-5 border-b border-gray-300"
+    id="nav-main"
+    class="sticky top-0 z-50 -mx-5 bg-neutral-100 px-5 py-2 border-b border-gray-300 transition-colors duration-200"
     >
+        <div class="flex gap-4 pb-3 pt-1">
+            <div class="flex-1 flex gap-1 items-center">
+                <i class="fa-regular fa-folder-open"></i>
+                <select name="view_by" id="view_by" class="flex-1 bg-white border border-gray-300 p-2 rounded-md" onchange="changeView(event)">
+                    <option value="true" {{ if eq .IsGroup true }} selected {{end}}>By Kategori</option>
+                    <option value="false" {{ if eq .IsGroup false }} selected {{end}}>Semua</option>
+                </select>
+            </div>
+            <div class="flex-1 flex gap-1 items-center">
+                <i class="fa-solid fa-arrow-up-wide-short"></i>
+                <select name="sort" id="sort" class="flex-1 bg-white border border-gray-300 p-2 rounded-md" onchange="refetchList()">
+                    <option value="-diskon" {{ if eq .Sort "-diskon" }} selected {{end}}>Promo</option>
+                    <option value="harga" {{ if eq .Sort "harga" }} selected {{end}}>Termurah</option>
+                    <option value="-terjual" {{ if eq .Sort "-terjual" }} selected {{end}}>Terlaris</option>
+                    <option value="-created_at" {{ if eq .Sort "-created_at" }} selected {{end}}>Terbaru</option>
+                </select>
+            </div>
+        </div>
         <div
             id="nav-container"
-            class="flex w-full min-w-0 gap-2 overflow-x-auto whitespace-nowrap py-2 scrollbar-hide"
+            class="flex w-full min-w-0 gap-2 overflow-x-auto whitespace-nowrap pb-2 scrollbar-hide {{ if eq .IsGroup false }} hidden {{ end }}"
         >
             {{ range .Groups }}
                 <a
@@ -16,32 +35,90 @@
                 </a>
             {{ end }}
         </div>
+        <div
+            id="search-container"
+            class="w-full flex gap-2 items-center bg-white border border-gray-300 px-3 py-2 mb-1 rounded-full {{ if eq .IsGroup true }} hidden {{ end }}"
+        >
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input name="nama" id="nama_pemesan" class="w-full" placeholder="Cari menu apa?" maxlength="255" required>
+        </div>
     </nav>
-    {{ range.Groups }}
-        <h2 id="grup-{{ .GrupID }}" class="mb-2 scroll-mt-16 mt-4 uppercase font-bold">{{.GrupNama}}</h2>
-        <div class="grid grid-cols-2 gap-4">
-            {{ range.Produk }}
-                <div class="flex flex-col gap-2 rounded-lg shadow-md p-3 bg-white produk-card relative cursor-pointer {{ if eq $.Reserved true }} disabled-card {{end}}" data-produk="{{. | toJSON}}" >
-                    <span id="badge-{{ .ID }}" class="badge badge-0 shadow {{if eq .Qty 0}}hidden{{end}}">{{ .Qty }}</span>
-                    {{ if (index .Gambar 0).FilePath }}
-                        <img
-                            src="/static/uploads/{{ (index .Gambar 0).FilePath }}"
-                            alt=""
-                            class="aspect-square object-cover rounded-lg"
-                        >
-                        {{ else }}
-                        <img
-                            src="/static/img/placeholder.svg"
-                            alt="Placeholder"
-                            class="aspect-square object-cover rounded-lg"
-                        >
-                    {{ end }}
-                    <div>
-                        <p class="truncate">{{ .Nama }}</p>
-                        <p data-harga={{ .Harga }}></p>
+    {{ if eq .IsGroup true }}
+        {{ range.Groups }}
+            <h2 id="grup-{{ .GrupID }}" class="mb-2 scroll-mt-32 mt-4 uppercase font-bold">{{.GrupNama}}</h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                {{ range.Produk }}
+                    <div class="flex flex-col gap-2 rounded-lg shadow-md p-3 bg-white produk-card relative cursor-pointer {{ if eq $.Reserved true }} disabled-card {{end}}" data-produk="{{. | toJSON}}" >
+                        <span id="badge-{{ .ID }}" class="badge badge-0 shadow bg-primary {{if eq .Qty 0}}hidden{{end}}">{{ .Qty }}</span>
+                        {{ if lt .Ranking 6 }}
+                            <span class="badge badge-promo shadow">#{{ .Ranking }} Terlaris</span>
+                        {{ end }}
+                        {{ if (index .Gambar 0).FilePath }}
+                            <img
+                                src="/static/uploads/{{ (index .Gambar 0).FilePath }}"
+                                alt=""
+                                class="aspect-square object-cover rounded-lg"
+                            >
+                            {{ else }}
+                            <img
+                                src="https://placehold.co/50"
+                                alt="Placeholder"
+                                class="aspect-square object-cover rounded-lg"
+                            >
+                        {{ end }}
+                        <div class="relative">
+                            {{ if lt .RankingTerbaru 6 }}
+                                <span class="badge badge-terbaru shadow">BARU</span>
+                            {{ end }}
+                            <p class="truncate font-semibold uppercase">{{ .Nama }}</p>
+                            {{ if ne .Terjual 0 }}
+                                <p class="text-xs font-semibold text-neutral-400">{{ .TerjualFormatted }} terjual</p>
+                            {{ end }}
+                            <p class="font-bold text-lg"><span class="text-xs">Rp</span>{{ .HargaFormatted }}</p>
+                            {{ if ne .Diskon 0 }}
+                                <p class="text-xs text-red-600 font-bold"><span class="line-through text-neutral-400 font-semibold me-1">{{ .HargaAwalFormatted }}</span>-{{ .Diskon }}%</p>
+                            {{ end }}
+                        </div>
                     </div>
+                {{ end }}
+            </div>
+        {{ end }}
+    {{ else }}
+        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mt-4">
+        {{ range.ProdukList }}
+            <div class="flex flex-col gap-2 rounded-lg shadow-md p-3 bg-white produk-card relative cursor-pointer {{ if eq $.Reserved true }} disabled-card {{end}}" data-produk="{{. | toJSON}}" >
+                <span id="badge-{{ .ID }}" class="badge badge-0 shadow bg-primary {{if eq .Qty 0}}hidden{{end}}">{{ .Qty }}</span>
+                {{ if lt .Ranking 6 }}
+                    <span class="badge badge-promo shadow">#{{ .Ranking }} Terlaris</span>
+                {{ end }}
+                {{ if (index .Gambar 0).FilePath }}
+                    <img
+                        src="/static/uploads/{{ (index .Gambar 0).FilePath }}"
+                        alt=""
+                        class="aspect-square object-cover rounded-lg"
+                    >
+                    {{ else }}
+                    <img
+                        src="https://placehold.co/50"
+                        alt="Placeholder"
+                        class="aspect-square object-cover rounded-lg"
+                    >
+                {{ end }}
+                <div class="relative">
+                    {{ if lt .RankingTerbaru 6 }}
+                        <span class="badge badge-terbaru shadow">BARU</span>
+                    {{ end }}
+                    <p class="truncate font-semibold uppercase">{{ .Nama }}</p>
+                    {{ if ne .Terjual 0 }}
+                        <p class="text-xs font-semibold text-neutral-400">{{ .TerjualFormatted }} terjual</p>
+                    {{ end }}
+                    <p class="font-bold text-lg"><span class="text-xs">Rp</span>{{ .HargaFormatted }}</p>
+                    {{ if ne .Diskon 0 }}
+                        <p class="text-xs text-red-600 font-bold"><span class="line-through text-neutral-400 font-semibold me-1">{{ .HargaAwalFormatted }}</span>-{{ .Diskon }}%</p>
+                    {{ end }}
                 </div>
-            {{ end }}
+            </div>
+        {{ end }}
         </div>
     {{ end }}
 {{ end }}

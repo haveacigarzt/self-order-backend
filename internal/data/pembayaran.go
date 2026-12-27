@@ -156,7 +156,8 @@ func (m PembayaranModel) InsertTx(ctx context.Context, tx *sql.Tx, pembayaran *P
 	)
 }
 
-func (m PembayaranModel) GetByOrderID(orderId string) (*Pembayaran, error) {
+func (m PembayaranModel) GetByOrderID(ctx context.Context,
+	tx *sql.Tx, orderId string) (*Pembayaran, error) {
 	query := `
         SELECT
             id,
@@ -177,14 +178,12 @@ func (m PembayaranModel) GetByOrderID(orderId string) (*Pembayaran, error) {
             updated_at
         FROM pembayaran
         WHERE order_id = $1
+				FOR UPDATE
     `
-
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
 
 	var pembayaran Pembayaran
 
-	err := m.DB.QueryRowContext(ctx, query, orderId).Scan(
+	err := tx.QueryRowContext(ctx, query, orderId).Scan(
 		&pembayaran.ID,
 		&pembayaran.PesananID,
 		&pembayaran.OrderID,
@@ -210,6 +209,32 @@ func (m PembayaranModel) GetByOrderID(orderId string) (*Pembayaran, error) {
 		default:
 			return nil, err
 		}
+	}
+
+	return &pembayaran, nil
+}
+
+func (m PembayaranModel) GetByIDForUpdateTX(
+	ctx context.Context,
+	tx *sql.Tx,
+	id int64,
+) (*Pembayaran, error) {
+	query := `
+		SELECT id, status
+		FROM pembayaran
+		WHERE id = $1
+		FOR UPDATE
+	`
+
+	var pembayaran Pembayaran
+
+	err := tx.QueryRowContext(ctx, query, id).Scan(
+		&pembayaran.ID,
+		&pembayaran.TransactionStatus,
+	)
+
+	if err != nil {
+		return nil, err
 	}
 
 	return &pembayaran, nil

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 	"unicode/utf8"
 
@@ -12,20 +13,29 @@ import (
 )
 
 type Produk struct {
-	ID        int64          `json:"id"`
-	GrupID    int64          `json:"grup_id"`
-	Nama      string         `json:"nama"`
-	Slug      string         `json:"slug"`
-	Deskripsi string         `json:"deskripsi"`
-	Harga     uint32         `json:"harga"`
-	Stok      uint16         `json:"stok"`
-	CreatedAt time.Time      `json:"-"`
-	UpdatedAt time.Time      `json:"-"`
-	Version   int32          `json:"version"`
-	GrupNama  string         `json:"grup_nama,omitempty"`
-	Qty       uint16         `json:"qty"`
-	Catatan   string         `json:"catatan"`
-	Gambar    []ProdukGambar `json:"gambar"`
+	ID                     int64          `json:"id"`
+	GrupID                 int64          `json:"grup_id"`
+	Nama                   string         `json:"nama"`
+	Slug                   string         `json:"slug"`
+	Deskripsi              string         `json:"deskripsi"`
+	Harga                  uint32         `json:"harga"`
+	HargaAwal              uint32         `json:"harga_awal"`
+	Diskon                 uint32         `json:"diskon"`
+	Terjual                uint32         `json:"terjual"`
+	EstimasiWaktuPembuatan uint32         `json:"estimasi_waktu_pembuatan"`
+	HargaFormatted         string         `json:"harga_formatted"`
+	HargaAwalFormatted     string         `json:"harga_awal_formatted"`
+	TerjualFormatted       string         `json:"terjual_formatted"`
+	Stok                   uint16         `json:"stok"`
+	CreatedAt              time.Time      `json:"-"`
+	UpdatedAt              time.Time      `json:"-"`
+	Version                int32          `json:"version"`
+	GrupNama               string         `json:"grup_nama,omitempty"`
+	Qty                    uint16         `json:"qty"`
+	Catatan                string         `json:"catatan"`
+	Gambar                 []ProdukGambar `json:"gambar"`
+	Ranking                int            `json:"ranking"`
+	RankingTerbaru         int            `json:"ranking_terbaru"`
 }
 
 type ProdukGambar struct {
@@ -59,6 +69,12 @@ func ValidateProduk(v *validator.Validator, produk *Produk) {
 
 	v.Check(produk.Harga > 0, "harga", "must be a positive integer")
 	v.Check(produk.Harga <= 2000000, "harga", "must not be more than 2000000")
+	v.Check(produk.HargaAwal > 0, "harga_awal", "must be a positive integer")
+	v.Check(produk.HargaAwal <= 2000000, "harga_awal", "must not be more than 2000000")
+	v.Check(produk.Diskon > 0, "diskon", "must be a positive integer")
+	v.Check(produk.Diskon <= 95, "diskon", "must not be more than 95")
+	v.Check(produk.EstimasiWaktuPembuatan > 0, "estimasi_waktu_pembuatan", "must be a positive integer")
+	v.Check(produk.EstimasiWaktuPembuatan <= 100, "estimasi_waktu_pembuatan", "must not be more than 100")
 
 	v.Check(produk.Stok > 0, "stok", "must be a positive integer")
 	v.Check(produk.Stok <= 30000, "stok", "must not be more than 30000")
@@ -77,11 +93,11 @@ type ProdukModel struct {
 // Add a placeholder method for inserting a new record in the movies table.
 func (m ProdukModel) Insert(produk *Produk) error {
 	query := `
-	INSERT INTO produk (nama, deskripsi, grup_id, slug, stok, harga)
-	VALUES ($1, $2, $3, $4, $5, $6)
+	INSERT INTO produk (nama, deskripsi, grup_id, slug, stok, harga, harga_awal, diskon, estimasi_waktu_pembuatan)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	RETURNING id, created_at, version`
 
-	args := []any{produk.Nama, produk.Deskripsi, produk.GrupID, produk.Slug, produk.Stok, produk.Harga}
+	args := []any{produk.Nama, produk.Deskripsi, produk.GrupID, produk.Slug, produk.Stok, produk.Harga, produk.HargaAwal, produk.Diskon, produk.EstimasiWaktuPembuatan}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -96,7 +112,7 @@ func (m ProdukModel) Get(slug string) (*Produk, error) {
 	}
 
 	query := `
-	SELECT p.id, p.created_at, p.nama, p.deskripsi, p.grup_id, gp.nama AS grup_nama, p.slug, p.stok, p.harga, p.version
+	SELECT p.id, p.created_at, p.nama, p.deskripsi, p.grup_id, gp.nama AS grup_nama, p.slug, p.stok, p.harga, p.diskon, p.harga_awal, p.estimasi_waktu_pembuatan, p.version
 	FROM produk p JOIN grup_produk gp ON p.grup_id = gp.id
 	WHERE p.slug = $1`
 
@@ -115,6 +131,9 @@ func (m ProdukModel) Get(slug string) (*Produk, error) {
 		&produk.Slug,
 		&produk.Stok,
 		&produk.Harga,
+		&produk.Diskon,
+		&produk.HargaAwal,
+		&produk.EstimasiWaktuPembuatan,
 		&produk.Version,
 	)
 
@@ -209,8 +228,8 @@ func (m ProdukModel) GetBrief(slug string) (*Produk, error) {
 func (m ProdukModel) Update(produk *Produk) error {
 	query := `
 	UPDATE produk
-	SET nama = $1, deskripsi = $2, grup_id = $3, slug = $4, stok = $5, harga = $6, version = version + 1, updated_at = now()
-	WHERE id = $7 AND version = $8
+	SET nama = $1, deskripsi = $2, grup_id = $3, slug = $4, stok = $5, harga = $6, harga_awal = $7, diskon = $8, estimasi_waktu_pembuatan = $9, version = version + 1, updated_at = now()
+	WHERE id = $10 AND version = $11
 	RETURNING version`
 
 	args := []any{
@@ -220,6 +239,9 @@ func (m ProdukModel) Update(produk *Produk) error {
 		produk.Slug,
 		produk.Stok,
 		produk.Harga,
+		produk.HargaAwal,
+		produk.Diskon,
+		produk.EstimasiWaktuPembuatan,
 		produk.ID,
 		produk.Version,
 	}
@@ -267,54 +289,27 @@ func (m ProdukModel) UpdateStok(id int64, stok uint16, version int32) error {
 
 }
 
-func (m ProdukModel) UpdateStokByPesananIDTX(ctx context.Context, tx *sql.Tx, pesananID int64) error {
-	// 1. Ambil seluruh reservasi stok berdasarkan pesanan_id.
+func (m ProdukModel) UpdateStokByPesananIDTX(
+	ctx context.Context,
+	tx *sql.Tx,
+	reservasiStok []ReservasiStok,
+) error {
+
 	query := `
-		SELECT produk_id, quantity
-		FROM reservasi_stok
-		WHERE pesanan_id = $1
-		FOR UPDATE
-	`
+        UPDATE produk
+        SET stok = stok - $1, terjual = terjual + $1,
+            updated_at = NOW()
+        WHERE id = $2
+          AND stok >= $1
+    `
 
-	rows, err := tx.QueryContext(ctx, query, pesananID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-
-	type reservasi struct {
-		ProdukID int64
-		Quantity uint16
-	}
-
-	var reservasiStok []reservasi
-
-	for rows.Next() {
-		var r reservasi
-
-		err := rows.Scan(&r.ProdukID, &r.Quantity)
-		if err != nil {
-			return err
-		}
-
-		reservasiStok = append(reservasiStok, r)
-	}
-
-	if err := rows.Err(); err != nil {
-		return err
-	}
-
-	// 2. Kurangi stok masing-masing produk.
 	for _, r := range reservasiStok {
-		query := `
-			UPDATE produk
-			SET stok = stok - $1,
-				updated_at = NOW()
-			WHERE id = $2
-			  AND stok >= $1
-		`
-
-		result, err := tx.ExecContext(ctx, query, r.Quantity, r.ProdukID)
+		result, err := tx.ExecContext(
+			ctx,
+			query,
+			r.Quantity,
+			r.ProdukID,
+		)
 		if err != nil {
 			return err
 		}
@@ -329,6 +324,45 @@ func (m ProdukModel) UpdateStokByPesananIDTX(ctx context.Context, tx *sql.Tx, pe
 				"stok produk ID %d tidak mencukupi atau produk tidak ditemukan",
 				r.ProdukID,
 			)
+		}
+	}
+
+	return nil
+}
+
+func (m ProdukModel) GetByReservasiListForUpdateTX(
+	ctx context.Context,
+	tx *sql.Tx,
+	reservasiStok []ReservasiStok,
+) error {
+
+	query := `
+        SELECT id
+        FROM produk
+        WHERE id = $1
+        FOR UPDATE
+    `
+
+	// Urutkan berdasarkan ProdukID untuk mengurangi risiko deadlock.
+	sort.Slice(reservasiStok, func(i, j int) bool {
+		return reservasiStok[i].ProdukID < reservasiStok[j].ProdukID
+	})
+
+	for _, reservasi := range reservasiStok {
+		var produkID int64
+
+		err := tx.QueryRowContext(
+			ctx,
+			query,
+			reservasi.ProdukID,
+		).Scan(&produkID)
+
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrRecordNotFound
+			}
+
+			return err
 		}
 	}
 
@@ -365,13 +399,49 @@ func (m ProdukModel) Delete(id int64) error {
 
 }
 
-func (m ProdukModel) GetAllByGroup(nama string, filters Filters) ([]*Produk, Metadata, error) {
+func (m ProdukModel) GetAllByGroup(nama string, filters Filters, isGroup bool) ([]*Produk, Metadata, error) {
+	orderBy := ""
+
+	if isGroup {
+		orderBy = "gp.urutan ASC, "
+	}
+
 	query := fmt.Sprintf(`
-		SELECT count(*) OVER(), p.id, p.created_at, p.nama, p.deskripsi, p.grup_id, gp.nama AS grup_nama, p.slug, p.stok, p.harga, p.version
-		FROM produk p JOIN grup_produk gp ON p.grup_id = gp.id
-		WHERE (to_tsvector('simple', p.nama) @@ plainto_tsquery('simple', $1) OR $1 = '')
-		ORDER BY gp.urutan ASC, %s %s, p.id ASC
-		LIMIT $2 OFFSET $3`, filters.sortColumn(), filters.sortDirection())
+    SELECT
+        count(*) OVER(),
+				ROW_NUMBER() OVER (
+            ORDER BY p.terjual DESC, p.id ASC
+        ) AS ranking,
+				ROW_NUMBER() OVER (
+            ORDER BY p.created_at DESC, p.id ASC
+        ) AS ranking_terbaru,
+        p.id,
+        p.created_at,
+        p.nama,
+        p.deskripsi,
+        p.grup_id,
+        gp.nama AS grup_nama,
+        p.slug,
+        p.stok,
+        p.harga,
+        p.harga_awal,
+        p.diskon,
+        p.terjual,
+        p.version
+    FROM produk p
+    JOIN grup_produk gp ON p.grup_id = gp.id
+    WHERE (
+        to_tsvector('simple', p.nama) @@ plainto_tsquery('simple', $1)
+        OR $1 = ''
+    )
+    ORDER BY %sp.%s %s, p.id ASC
+    LIMIT $2 OFFSET $3`,
+		orderBy,
+		filters.sortColumn(),
+		filters.sortDirection(),
+	)
+
+	fmt.Println(query)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -393,6 +463,8 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters) ([]*Produk, Met
 
 		err := rows.Scan(
 			&totalRecords,
+			&produk.Ranking,
+			&produk.RankingTerbaru,
 			&produk.ID,
 			&produk.CreatedAt,
 			&produk.Nama,
@@ -402,6 +474,9 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters) ([]*Produk, Met
 			&produk.Slug,
 			&produk.Stok,
 			&produk.Harga,
+			&produk.HargaAwal,
+			&produk.Diskon,
+			&produk.Terjual,
 			&produk.Version,
 		)
 		if err != nil {

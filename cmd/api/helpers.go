@@ -229,6 +229,21 @@ func (app *application) readInt(qs url.Values, key string, defaultValue int, v *
 	return i
 }
 
+func (app *application) readBool(qs url.Values, key string, defaultValue bool) bool {
+	s := qs.Get(key)
+
+	if s == "" {
+		return defaultValue
+	}
+
+	b, err := strconv.ParseBool(s)
+	if err != nil {
+		return defaultValue
+	}
+
+	return b
+}
+
 func (app *application) background(fn func()) {
 	// Increment the WaitGroup counter.
 	app.wg.Add(1)
@@ -401,7 +416,29 @@ func formatRupiah(harga decimal.Decimal) string {
 		s = s[:i] + "." + s[i:]
 	}
 
-	return negatif + "Rp " + s
+	return negatif + "Rp" + s
+}
+
+func formatTerjual(value int64) string {
+	if value < 100 {
+		return strconv.FormatInt(value, 10)
+	}
+
+	if value < 1000 {
+		return fmt.Sprintf("%d+", (value/100)*100)
+	}
+
+	return fmt.Sprintf("%gK+", float64(value/100)/10)
+}
+
+func formatHarga(harga uint32) string {
+	s := strconv.FormatUint(uint64(harga), 10)
+
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "." + s[i:]
+	}
+
+	return s
 }
 
 func formatTanggal(t time.Time) string {

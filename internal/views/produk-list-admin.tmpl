@@ -19,7 +19,7 @@
     </nav>
     {{ range.Groups }}
         <h2 id="grup-{{ .GrupID }}" class="mb-2 scroll-mt-16 mt-4 uppercase font-bold">{{.GrupNama}}</h2>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
             {{ range.Produk }}
                 <a class="flex flex-col gap-2 rounded-lg shadow-md p-3 bg-white produk-card relative cursor-pointer" href="/admin/produk/{{.Slug}}">
                     {{ if (index .Gambar 0).FilePath }}
@@ -30,7 +30,7 @@
                         >
                         {{ else }}
                         <img
-                            src="https://placehold.co/600x400"
+                            src="https://placehold.co/50"
                             alt="Placeholder"
                             class="aspect-square object-cover rounded-lg"
                         >

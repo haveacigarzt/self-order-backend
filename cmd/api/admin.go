@@ -1,7 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 
 	"github.com/justinas/nosurf"
@@ -22,7 +25,7 @@ func (app *application) adminMainHandler(w http.ResponseWriter, r *http.Request)
 	input.Nama = app.readString(qs, "nama", "")
 
 	input.Filters.Page = app.readInt(qs, "page", 1, v)
-	input.Filters.PageSize = app.readInt(qs, "page_size", 50, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
 
 	input.Filters.Sort = app.readString(qs, "sort", "id")
 	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
@@ -43,7 +46,7 @@ func (app *application) adminMainHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	produkList, metadata, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	produkList, metadata, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -99,13 +102,13 @@ func (app *application) adminMainHandler(w http.ResponseWriter, r *http.Request)
 		"CSRFToken":  nosurf.Token(r),
 	}
 
-	// result, err := json.MarshalIndent(viewData, "", "  ")
-	// if err != nil {
-	// 	log.Println(err)
-	// 	return
-	// }
+	result, err := json.MarshalIndent(groups, "", "  ")
+	if err != nil {
+		log.Println(err)
+		return
+	}
 
-	// fmt.Println(string(result))
+	fmt.Println(string(result))
 
 	templateName := "admin-main"
 
@@ -129,7 +132,7 @@ func (app *application) adminGrupProdukHandler(w http.ResponseWriter, r *http.Re
 	input.Nama = app.readString(qs, "nama", "")
 
 	input.Filters.Page = app.readInt(qs, "page", 1, v)
-	input.Filters.PageSize = app.readInt(qs, "page_size", 50, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
 
 	input.Filters.Sort = app.readString(qs, "sort", "id")
 	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
@@ -157,7 +160,7 @@ func (app *application) adminGrupProdukHandler(w http.ResponseWriter, r *http.Re
 		jumlahOptions[i] = i + 1
 	}
 
-	produkList, metadata, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters)
+	produkList, metadata, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return

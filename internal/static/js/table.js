@@ -12,16 +12,30 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-const navContainer = document.getElementById("nav-container");
-const navLinks = navContainer.querySelectorAll('a[href^="#grup-"]');
-const sections = document.querySelectorAll('[id^="grup-"]');
-
+let observer;
 let active = "";
 
-const observer = new IntersectionObserver(
-  (entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
+const navContainer = document.getElementById("nav-container");
+const navMain = document.getElementById("nav-main");
+const searchContainer = document.getElementById("search-container");
+const sections = document.querySelectorAll('[id^="grup-"]');
+
+function initObserver() {
+  const navContainer = document.getElementById("nav-container");
+
+  if (!navContainer) return;
+
+  const navLinks = navContainer.querySelectorAll('a[href^="#grup-"]');
+  const sections = document.querySelectorAll('[id^="grup-"]');
+
+  // Hentikan observer sebelumnya.
+  observer?.disconnect();
+
+  observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+
         active = entry.target.id;
 
         const activeLink = navContainer.querySelector(`[href="#${active}"]`);
@@ -38,14 +52,32 @@ const observer = new IntersectionObserver(
             link.getAttribute("href") === `#${active}`,
           );
         });
-      }
-    });
+      });
+    },
+    {
+      rootMargin: "-64px 0px -60% 0px",
+      threshold: 0,
+    },
+  );
+
+  sections.forEach((section) => observer.observe(section));
+}
+
+// Inisialisasi pertama kali.
+initObserver();
+
+const navObserver = new IntersectionObserver(
+  ([entry]) => {
+    navMain.classList.toggle("bg-white", !entry.isIntersecting);
+    navMain.classList.toggle("bg-neutral-100", entry.isIntersecting);
   },
   {
-    rootMargin: "-64px 0px -60% 0px",
     threshold: 0,
   },
 );
+
+const sentinel = document.getElementById("nav-sentinel");
+navObserver.observe(sentinel);
 
 sections.forEach((section) => {
   observer.observe(section);
@@ -213,7 +245,7 @@ function openAddMenu(produk, reserved) {
     produkThumbnail.src = `/static/uploads/${selectedProduk.gambar[0].filepath}`;
     produkThumbnail.alt = "product image";
   } else {
-    produkThumbnail.src = "/static/img/placeholder.svg";
+    produkThumbnail.src = "https://placehold.co/50";
     produkThumbnail.alt = "placeholder image";
   }
 
@@ -260,18 +292,20 @@ window.addEventListener("popstate", () => {
   );
 });
 
-document.querySelectorAll(".produk-card").forEach((card) => {
-  card.addEventListener("click", () => {
-    try {
-      const encoded = card.dataset.produk;
-      const reserved = card.classList.contains("disabled-card");
-      const produk = JSON.parse(atob(encoded));
+document.addEventListener("click", (e) => {
+  const card = e.target.closest(".produk-card");
 
-      openAddMenu(produk, reserved);
-    } catch (error) {
-      console.error("Gagal membaca data produk:", error);
-    }
-  });
+  if (!card) return;
+
+  try {
+    const encoded = card.dataset.produk;
+    const reserved = card.classList.contains("disabled-card");
+    const produk = JSON.parse(atob(encoded));
+
+    openAddMenu(produk, reserved);
+  } catch (error) {
+    console.error("Gagal membaca data produk:", error);
+  }
 });
 
 //
@@ -306,7 +340,7 @@ function openImageCarousel() {
       <img
         src="/static/uploads/${gambar.filepath}"
         alt=""
-        class="aspect-square object-cover"
+        class="aspect-square object-cover mx-auto w-full md:w-auto md:h-full"
         draggable="false"
       >
     </div>`;
@@ -545,4 +579,63 @@ if (expiresDiv) {
   updateCountdown();
 
   const countdownInterval = setInterval(updateCountdown, 1000);
+}
+
+function changeView(e) {
+  const value = e.target.value;
+  switch (value) {
+    case "all":
+      navContainer.classList.add("hidden");
+      searchContainer.classList.remove("hidden");
+      break;
+    case "group":
+      navContainer.classList.remove("hidden");
+      searchContainer.classList.add("hidden");
+      break;
+    default:
+      break;
+  }
+  refetchList();
+}
+
+const produkList = document.getElementById("produk-list");
+
+async function refetchList() {
+  const filter = document.querySelector("select#view_by");
+  const sort = document.querySelector("select#sort");
+  filter.disabled = true;
+  sort.disabled = true;
+  try {
+    const params = new URLSearchParams({
+      sort: sort.value,
+      is_group: filter.value === "true",
+    });
+    // console.log(params.toString());
+    const response = await fetch(`/mejafetch/${noMeja}?${params.toString()}`, {
+      method: "GET",
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP error: ${response.status}`);
+    }
+    const data = await response.json();
+    // console.log(data);
+    produkList.innerHTML = data.html;
+    // Tunggu DOM selesai diperbarui.
+    requestAnimationFrame(() => {
+      initObserver();
+    });
+  } catch (error) {
+    console.error(error);
+    // Toast.show({
+    //   type: "error",
+    //   title: "Gagal!",
+    //   message: "Terjadi kesalahan saat ambil data.",
+    // });
+  } finally {
+    filter.disabled = false;
+    sort.disabled = false;
+  }
 }
