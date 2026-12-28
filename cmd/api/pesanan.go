@@ -371,6 +371,7 @@ func (app *application) reducePesananHandler(w http.ResponseWriter, r *http.Requ
 }
 
 func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Request) {
+	fmt.Println("masuk 0")
 	nomorMeja, err := app.readNomorMeja(r)
 	if err != nil {
 		app.notFoundResponse(w, r)
@@ -509,13 +510,13 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 		}
 	}
 
-	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
-	// if err != nil {
-	// 	log.Println(err)
-	// 	return
-	// }
+	result, err := json.MarshalIndent(pesananProduk, "", "  ")
+	if err != nil {
+		log.Println(err)
+		return
+	}
 
-	// fmt.Println(string(result))
+	fmt.Println(string(result))
 	// fmt.Println(pesanan.ID)
 	// return
 
@@ -544,6 +545,7 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 }
 
 func (app *application) showPembayaranFetchHandler(w http.ResponseWriter, r *http.Request) {
+	fmt.Println("masuk")
 	if !isFetch(r) {
 		app.notFoundResponse(w, r)
 		return
@@ -1308,11 +1310,14 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 	}
 	token := cookie.Value
 	idTransaksi := strconv.Itoa(nomorMeja) + "-" + token
+	// fmt.Println("lwt")
 	pesanan, err := app.models.Pesanan.GetPesananByID(id, idTransaksi)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
 	}
+
+	// fmt.Println("lwr")
 	if pesanan.Status == "pending_payment" {
 		app.badRequestResponse(w, r, errors.New("transaction  pending on payment"))
 		return
@@ -1437,13 +1442,13 @@ func (app *application) showPesananHandler(w http.ResponseWriter, r *http.Reques
 		"CSRFToken":     nosurf.Token(r),
 	}
 
-	// result, err := json.MarshalIndent(pesanan, "", "  ")
-	// if err != nil {
-	// 	log.Println(err)
-	// 	return
-	// }
+	result, err := json.MarshalIndent(pesanan, "", "  ")
+	if err != nil {
+		log.Println(err)
+		return
+	}
 
-	// fmt.Println(string(result))
+	fmt.Println(string(result))
 
 	templateName := "pesanan"
 
@@ -1552,15 +1557,24 @@ func (app *application) listPesananHandler(w http.ResponseWriter, r *http.Reques
 	// Ambil pesanan
 
 	cookie, err := r.Cookie("transaction_id")
-	if err != nil {
-		app.badRequestResponse(w, r, err)
+	if err != nil || cookie.Value == "" {
+		viewData := map[string]any{
+			"Pesanan":   nil,
+			"NomorMeja": nomorMeja,
+			"CSRFToken": nosurf.Token(r),
+		}
+
+		templateName := "pesanan-list"
+
+		err = app.render(w, r, http.StatusOK, templateName, viewData)
+
+		if err != nil {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
 		return
 	}
 
-	if cookie.Value == "" {
-		app.badRequestResponse(w, r, errors.New("transaction_id cookie is empty"))
-		return
-	}
 	token := cookie.Value
 	idTransaksi := strconv.Itoa(nomorMeja) + "-" + token
 	pesanan, err := app.models.Pesanan.ListPesananByIDTransaksi(idTransaksi, "pending_payment")
@@ -1580,14 +1594,6 @@ func (app *application) listPesananHandler(w http.ResponseWriter, r *http.Reques
 		"NomorMeja": nomorMeja,
 		"CSRFToken": nosurf.Token(r),
 	}
-
-	result, err := json.MarshalIndent(pesanan, "", "  ")
-	if err != nil {
-		log.Println(err)
-		return
-	}
-
-	fmt.Println(string(result))
 
 	templateName := "pesanan-list"
 

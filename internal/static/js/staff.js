@@ -196,6 +196,7 @@ const konfirmasi_button = document.getElementById("konfirmasi_button");
 
 const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
+const toastUpdate = new Toast();
 modalContent.addEventListener("submit", async (e) => {
   e.preventDefault();
   konfirmasi_button.disabled = true;
@@ -219,7 +220,7 @@ modalContent.addEventListener("submit", async (e) => {
 
     const data = await response.json();
     produkList.innerHTML = data.html;
-    Toast.show({
+    toastUpdate.show({
       type: "success",
       title: "Berhasil update!",
       message: `Pesanan #${data.pesanan_id} sekarang berstatus ${data.upgraded_status}`,
@@ -231,7 +232,7 @@ modalContent.addEventListener("submit", async (e) => {
     }
   } catch (error) {
     console.error(error);
-    Toast.show({
+    toastUpdate.show({
       type: "error",
       title: "Gagal!",
       message: "Terjadi kesalahan saat update data.",
@@ -286,8 +287,8 @@ socket.addEventListener("open", () => {
 // WebSocket notification
 socket.addEventListener("message", async (event) => {
   const data = JSON.parse(event.data);
-
   if (data.type === "new_order") {
+    const toast = new Toast();
     if (audioEnabled) {
       try {
         bell.currentTime = 0;
@@ -304,7 +305,7 @@ socket.addEventListener("message", async (event) => {
         .getElementById("pesanan_baru_badge_notif")
         .classList.remove("hidden");
     }
-    Toast.show({
+    toast.show({
       type: "info",
       title: "Informasi",
       message: `Ada pesanan baru (ID: ${data.pesanan_id})`,
@@ -350,7 +351,8 @@ document.addEventListener("click", async (e) => {
             : "";
   } catch (error) {
     console.error("Gagal mengambil pesanan:", error);
-    Toast.show({
+    const toast = new Toast();
+    toast.show({
       type: "error",
       title: "Gagal!",
       message: "Terjadi kesalahan saat mengambil data.",
@@ -368,11 +370,11 @@ document.addEventListener("keydown", (event) => {
     //   title: "Berhasil!",
     //   message: "Produk berhasil ditambahkan.",
     // });
-    Toast.show({
-      type: "error",
-      title: "Gagal!",
-      message: "Terjadi kesalahan saat menyimpan data.",
-    });
+    // Toast.show({
+    //   type: "error",
+    //   title: "Gagal!",
+    //   message: "Terjadi kesalahan saat menyimpan data.",
+    // });
     // Toast.show({
     //   type: "warning",
     //   message: "Stok produk hampir habis.",

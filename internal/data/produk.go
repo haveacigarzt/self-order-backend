@@ -403,45 +403,57 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters, isGroup bool) (
 	orderBy := ""
 
 	if isGroup {
-		orderBy = "gp.urutan ASC, "
+		orderBy = "grup_urutan ASC, "
 	}
 
 	query := fmt.Sprintf(`
-    SELECT
-        count(*) OVER(),
-				ROW_NUMBER() OVER (
-            ORDER BY p.terjual DESC, p.id ASC
-        ) AS ranking,
-				ROW_NUMBER() OVER (
-            ORDER BY p.created_at DESC, p.id ASC
-        ) AS ranking_terbaru,
-        p.id,
-        p.created_at,
-        p.nama,
-        p.deskripsi,
-        p.grup_id,
-        gp.nama AS grup_nama,
-        p.slug,
-        p.stok,
-        p.harga,
-        p.harga_awal,
-        p.diskon,
-        p.terjual,
-        p.version
-    FROM produk p
-    JOIN grup_produk gp ON p.grup_id = gp.id
+    WITH ranked_produk AS (
+        SELECT
+            count(*) OVER() AS total_records,
+            ROW_NUMBER() OVER (
+                ORDER BY p.terjual DESC, p.id ASC
+            ) AS ranking,
+            ROW_NUMBER() OVER (
+                ORDER BY p.created_at DESC, p.id ASC
+            ) AS ranking_terbaru,
+            p.id,
+            p.created_at,
+            p.nama,
+            p.deskripsi,
+            p.grup_id,
+            gp.nama AS grup_nama,
+            gp.urutan AS grup_urutan,
+            p.slug,
+            p.stok,
+            p.harga,
+            p.harga_awal,
+            p.diskon,
+            p.terjual,
+            p.version
+        FROM produk p
+        JOIN grup_produk gp ON p.grup_id = gp.id
+    )
+    SELECT *
+    FROM ranked_produk
     WHERE (
-        to_tsvector('simple', p.nama) @@ plainto_tsquery('simple', $1)
+        nama ILIKE '%%' || $1 || '%%'
         OR $1 = ''
     )
-    ORDER BY %sp.%s %s, p.id ASC
+    ORDER BY %s%s %s, id ASC
     LIMIT $2 OFFSET $3`,
 		orderBy,
 		filters.sortColumn(),
 		filters.sortDirection(),
 	)
 
-	fmt.Println(query)
+	// fmt.Printf("FINAL QUERY:\n%s\n", query)
+	// fmt.Printf("ORDER BY: %q\n", orderBy)
+	// fmt.Printf("SORT COLUMN: %q\n", filters.sortColumn())
+	// fmt.Printf("SORT DIRECTION: %q\n", filters.sortDirection())
+	// fmt.Printf("SEARCH: %q\n", nama)
+
+	// fmt.Println(query)
+	// fmt.Println(nama)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -460,6 +472,7 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters, isGroup bool) (
 
 	for rows.Next() {
 		var produk Produk
+		var grupUrutan int32
 
 		err := rows.Scan(
 			&totalRecords,
@@ -471,6 +484,7 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters, isGroup bool) (
 			&produk.Deskripsi,
 			&produk.GrupID,
 			&produk.GrupNama,
+			&grupUrutan,
 			&produk.Slug,
 			&produk.Stok,
 			&produk.Harga,

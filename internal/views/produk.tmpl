@@ -37,10 +37,54 @@
         </div>
       </div>
     </header>
-    <main class="bg-neutral-100 px-5 pb-23 {{if ne .TotalQty 0}}
+    <main class="min-h-screen bg-neutral-100 px-5 pb-23 {{if ne .TotalQty 0}}
   {{if .Reserved}}mb-26{{else}}mb-16{{end}}
 {{end}}">
       <!-- <a href="https://788b-182-11-155-249.ngrok-free.app/meja/{{.NomorMeja}}">https://788b-182-11-155-249.ngrok-free.app/meja/{{.NomorMeja}}</a> -->
+      <div id="nav-sentinel"></div>
+      <nav
+      id="nav-main"
+      class="sticky top-0 z-50 -mx-5 bg-neutral-100 px-5 py-2 border-b border-gray-300 transition-colors duration-200"
+      >
+          <div class="flex gap-4 pb-3 pt-1 max-w-125">
+              <div class="flex-1 flex gap-1 items-center">
+                  <i class="fa-regular fa-folder-open"></i>
+                  <select name="view_by" id="view_by" class="flex-1 bg-white border border-gray-300 p-2 rounded-md" onchange="changeView(event)">
+                      <option value="true" {{ if eq .IsGroup true }} selected {{end}}>By Kategori</option>
+                      <option value="false" {{ if eq .IsGroup false }} selected {{end}}>Semua</option>
+                  </select>
+              </div>
+              <div class="flex-1 flex gap-1 items-center">
+                  <i class="fa-solid fa-arrow-up-wide-short"></i>
+                  <select name="sort" id="sort" class="flex-1 bg-white border border-gray-300 p-2 rounded-md" onchange="refetchList()">
+                      <option value="-diskon" {{ if eq .Sort "-diskon" }} selected {{end}}>Promo</option>
+                      <option value="harga" {{ if eq .Sort "harga" }} selected {{end}}>Termurah</option>
+                      <option value="-terjual" {{ if eq .Sort "-terjual" }} selected {{end}}>Terlaris</option>
+                      <option value="-created_at" {{ if eq .Sort "-created_at" }} selected {{end}}>Terbaru</option>
+                  </select>
+              </div>
+          </div>
+          <div
+              id="nav-container"
+              class="flex w-full min-w-0 gap-2 overflow-x-auto whitespace-nowrap pb-2 scrollbar-hide {{ if eq .IsGroup false }} hidden {{ end }}"
+          >
+              {{ range .Groups }}
+                  <a
+                      href="#grup-{{ .GrupID }}"
+                      class="shrink-0 py-2 px-3 text-sm font-bold transition-colors uppercase"
+                  >
+                      {{ .GrupNama }}
+                  </a>
+              {{ end }}
+          </div>
+          <div
+              id="search-container"
+              class="w-full flex gap-2 items-center bg-white border border-gray-300 px-3 py-2 mb-1 rounded-full {{ if eq .IsGroup true }} hidden {{ end }} max-w-125"
+          >
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input name="nama" id="nama_produk" class="w-full" placeholder="Cari menu apa?" maxlength="255" required oninput="searchList(event)" value="{{ .Nama }}">
+          </div>
+      </nav>
       <div id="produk-list">
         {{template "produk-list" .}}
       </div>

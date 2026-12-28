@@ -25,6 +25,12 @@ func (app *application) recoverPanic(next http.Handler) http.Handler {
 		defer func() {
 			if err := recover(); err != nil {
 				w.Header().Set("Connection", "close")
+				// app.logger.Error(
+				// 	"panic recovered",
+				// 	"error", err,
+				// 	"stack", string(debug.Stack()),
+				// )
+
 				app.serverErrorResponse(w, r, fmt.Errorf("%s", err))
 			}
 		}()

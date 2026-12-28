@@ -259,7 +259,7 @@ function openAddMenu(produk, reserved) {
 }
 
 function closeAddMenu() {
-  console.log("closing addmenu");
+  // console.log("closing addmenu");
 
   document.getElementById("add-menu").classList.remove("active");
 
@@ -581,36 +581,39 @@ if (expiresDiv) {
   const countdownInterval = setInterval(updateCountdown, 1000);
 }
 
+const filter = document.querySelector("select#view_by");
+const nama = document.querySelector("input#nama_produk");
+const sort = document.querySelector("select#sort");
+
 function changeView(e) {
   const value = e.target.value;
-  switch (value) {
-    case "all":
-      navContainer.classList.add("hidden");
-      searchContainer.classList.remove("hidden");
-      break;
-    case "group":
-      navContainer.classList.remove("hidden");
-      searchContainer.classList.add("hidden");
-      break;
-    default:
-      break;
+  if (value === "true") {
+    nama.value = "";
+    navContainer.classList.remove("hidden");
+    searchContainer.classList.add("hidden");
+  } else {
+    navContainer.classList.add("hidden");
+    searchContainer.classList.remove("hidden");
   }
+  refetchList();
+}
+
+function searchList(e) {
+  const value = e.target.value;
   refetchList();
 }
 
 const produkList = document.getElementById("produk-list");
 
 async function refetchList() {
-  const filter = document.querySelector("select#view_by");
-  const sort = document.querySelector("select#sort");
   filter.disabled = true;
   sort.disabled = true;
   try {
     const params = new URLSearchParams({
       sort: sort.value,
       is_group: filter.value === "true",
+      nama: nama.value,
     });
-    // console.log(params.toString());
     const response = await fetch(`/mejafetch/${noMeja}?${params.toString()}`, {
       method: "GET",
       headers: {

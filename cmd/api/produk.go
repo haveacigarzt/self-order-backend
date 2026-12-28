@@ -11,6 +11,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -365,20 +366,39 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 	}
 
 	var input struct {
-		Nama string
+		Nama    string
+		IsGroup bool
 		data.Filters
 	}
 
 	v := validator.New()
 
-	qs := r.URL.Query()
+	cookieFilter, err := r.Cookie("list_filter")
 
-	input.Nama = app.readString(qs, "nama", "")
+	if err == nil && cookieFilter.Value != "" {
+		values, err := url.ParseQuery(cookieFilter.Value)
+		if err == nil {
+			sort := values.Get("sort")
+			isGroup, _ := strconv.ParseBool(values.Get("is_group"))
+			nama := values.Get("nama")
+
+			input.Nama = nama
+			input.IsGroup = isGroup
+			input.Filters.Sort = sort
+		}
+	} else {
+		input.Nama = ""
+		input.IsGroup = true
+		input.Sort = "-diskon"
+	}
+
+	fmt.Println("Nama", input.Nama, "IsGroup", input.IsGroup, "Sort", input.Sort)
+
+	qs := r.URL.Query()
 
 	input.Filters.Page = app.readInt(qs, "page", 1, v)
 	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
 
-	input.Filters.Sort = app.readString(qs, "sort", "-diskon")
 	input.Filters.SortSafelist = []string{"-diskon", "harga", "-terjual", "-created_at"}
 
 	if data.ValidateFilters(v, input.Filters); !v.Valid() {
@@ -386,7 +406,7 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	produkList, metadata, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, true)
+	produkList, metadata, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, input.IsGroup)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -500,6 +520,7 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 
 	viewData := map[string]any{
 		"Groups":        groups,
+		"ProdukList":    produkList,
 		"Metadata":      metadata,
 		"NomorMeja":     nomorMeja,
 		"PesananProduk": pesananProduk,
@@ -508,7 +529,9 @@ func (app *application) listProdukHandler(w http.ResponseWriter, r *http.Request
 		"CSRFToken":     nosurf.Token(r),
 		"Reserved":      reserved,
 		"Expires":       expires,
-		"IsGroup":       true,
+		"IsGroup":       input.IsGroup,
+		"Nama":          input.Nama,
+		"Sort":          input.Filters.Sort,
 	}
 
 	// fmt.Println(reserved)
@@ -567,11 +590,29 @@ func (app *application) listProdukHandlerFetch(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	app.logger.Info("Query parameter",
-		"sort", input.Filters.Sort,
-		"is_group", input.IsGroup,
-		"nama", input.Nama,
-	)
+	// app.logger.Info("Query parameter",
+	// 	"sort", input.Filters.Sort,
+	// 	"is_group", input.IsGroup,
+	// 	"nama", input.Nama,
+	// )
+
+	values := url.Values{}
+
+	values.Set("sort", input.Filters.Sort)
+	values.Set("is_group", strconv.FormatBool(input.IsGroup))
+	values.Set("nama", input.Nama)
+
+	cookieFilter := &http.Cookie{
+		Name:     "list_filter",
+		Value:    values.Encode(),
+		Path:     "/",
+		MaxAge:   30 * 24 * 60 * 60,
+		HttpOnly: true,
+		Secure:   false,
+		SameSite: http.SameSiteLaxMode,
+	}
+
+	http.SetCookie(w, cookieFilter)
 
 	produkList, _, err := app.models.Produk.GetAllByGroup(input.Nama, input.Filters, input.IsGroup)
 	if err != nil {
@@ -687,9 +728,8 @@ func (app *application) listProdukHandlerFetch(w http.ResponseWriter, r *http.Re
 
 	viewData := map[string]any{
 		"Groups":     groups,
-		"Sort":       input.Filters.Sort,
-		"IsGroup":    input.IsGroup,
 		"ProdukList": produkList,
+		"IsGroup":    input.IsGroup,
 		// "Metadata":      metadata,
 		// "NomorMeja":     nomorMeja,
 		// "PesananProduk": pesananProduk,

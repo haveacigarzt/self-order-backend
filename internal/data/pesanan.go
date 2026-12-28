@@ -39,6 +39,8 @@ type Pesanan struct {
 	StatusTimeline       []StatusTimeline `json:"status_timeline"`
 	PesananProduk        []PesananProduk  `json:"pesanan_produk"`
 	QtyItems             uint16           `json:"qty_items"`
+	Antrean              int              `json:"antrean"`
+	EstimasiWaktuTunggu  int              `json:"estimasi_waktu_tunggu"`
 }
 
 type StatusTimeline struct {
@@ -576,27 +578,159 @@ func (m PesananModel) GetPesananByID(id int64, token string) (*Pesanan, error) {
 	defer cancel()
 
 	query := `
-        SELECT
-            p.id,
-            p.no_meja,
-            p.status,
-            p.id_transaksi,
-            p.total_amount,
-            p.nama_pemesan,
-            p.email_pemesan,
-            p.catatan,
-            p.created_at,
-            p.updated_at,
-            st.status,
-            st.created_at
-        FROM pesanan p
-        LEFT JOIN status_timeline st
-            ON st.pesanan_id = p.id
-        WHERE p.id = $1
-            AND p.id_transaksi LIKE $2 || '-%'
-            AND p.status != 'pending_payment'
-        ORDER BY st.created_at ASC
-    `
+    WITH waktu_status AS (
+    SELECT
+        pesanan_id,
+        MIN(created_at) FILTER (
+            WHERE status = 'paid'
+        ) AS paid_at,
+        MIN(created_at) FILTER (
+            WHERE status = 'cooking'
+        ) AS cooking_at,
+        MIN(created_at) FILTER (
+            WHERE status = 'served'
+        ) AS served_at
+    FROM status_timeline
+    GROUP BY pesanan_id
+),
+data_antrean AS (
+    SELECT
+        p.id,
+        p.status,
+        p.created_at,
+        ws.paid_at,
+        ws.cooking_at,
+        ws.served_at
+    FROM pesanan p
+    LEFT JOIN waktu_status ws
+        ON ws.pesanan_id = p.id
+    WHERE p.status IN (
+        'paid',
+        'cooking',
+        'served'
+    )
+),
+jumlah AS (
+    SELECT
+        COUNT(*) FILTER (
+            WHERE status = 'served'
+        ) AS total_served,
+
+        COUNT(*) FILTER (
+            WHERE status = 'cooking'
+        ) AS total_cooking
+    FROM data_antrean
+),
+urutan AS (
+    SELECT
+        da.*,
+        ROW_NUMBER() OVER (
+            PARTITION BY status
+            ORDER BY
+                CASE
+                    WHEN status = 'served'
+                        THEN served_at
+                    WHEN status = 'cooking'
+                        THEN cooking_at
+                    WHEN status = 'paid'
+                        THEN COALESCE(paid_at, created_at)
+                END ASC NULLS LAST,
+                id ASC
+        ) AS nomor_urutan
+    FROM data_antrean da
+),
+antrean AS (
+    SELECT
+        u.id,
+        u.status,
+        CASE
+            WHEN u.status = 'served'
+                THEN u.nomor_urutan
+
+            WHEN u.status = 'cooking'
+                THEN j.total_served + u.nomor_urutan
+
+            WHEN u.status = 'paid'
+                THEN j.total_served
+                   + j.total_cooking
+                   + u.nomor_urutan
+        END AS nomor_antrean
+    FROM urutan u
+    CROSS JOIN jumlah j
+),
+estimasi_pesanan AS (
+    SELECT
+        pp.pesanan_id,
+        MAX(pr.estimasi_waktu_pembuatan) AS estimasi_menit
+    FROM pesanan_produk pp
+    JOIN produk pr
+        ON pr.id = pp.produk_id
+    GROUP BY pp.pesanan_id
+),
+estimasi_antrean AS (
+    SELECT
+        a.id,
+        CASE
+            WHEN a.status = 'served' THEN 0
+            ELSE COALESCE(
+                SUM(
+                    CASE
+                        WHEN a_sebelumnya.status = 'served'
+                            THEN 0
+                        ELSE COALESCE(
+                            ep_sebelumnya.estimasi_menit,
+                            0
+                        )
+                    END
+                ),
+                0
+            )
+            +
+            CASE
+                WHEN a.status = 'paid'
+                    THEN COALESCE(ep.estimasi_menit, 0)
+                ELSE 0
+            END
+        END AS estimasi_waktu_tunggu
+    FROM antrean a
+    LEFT JOIN estimasi_pesanan ep
+        ON ep.pesanan_id = a.id
+    LEFT JOIN antrean a_sebelumnya
+        ON a_sebelumnya.nomor_antrean < a.nomor_antrean
+    LEFT JOIN estimasi_pesanan ep_sebelumnya
+        ON ep_sebelumnya.pesanan_id = a_sebelumnya.id
+    GROUP BY
+        a.id,
+        a.status,
+        ep.estimasi_menit
+)
+SELECT
+    p.id,
+    p.no_meja,
+    p.status,
+    p.id_transaksi,
+    p.total_amount,
+    p.nama_pemesan,
+    p.email_pemesan,
+    p.catatan,
+    p.created_at,
+    p.updated_at,
+    st.status AS status_timeline,
+    st.created_at AS status_created_at,
+    a.nomor_antrean,
+    ea.estimasi_waktu_tunggu
+FROM pesanan p
+LEFT JOIN status_timeline st
+    ON st.pesanan_id = p.id
+LEFT JOIN antrean a
+    ON a.id = p.id
+LEFT JOIN estimasi_antrean ea
+    ON ea.id = p.id
+WHERE p.id = $1
+    AND p.id_transaksi LIKE $2 || '-%'
+    AND p.status != 'pending_payment'
+ORDER BY st.created_at ASC
+`
 
 	rows, err := m.DB.QueryContext(ctx, query, id, token)
 	if err != nil {
@@ -624,6 +758,8 @@ func (m PesananModel) GetPesananByID(id int64, token string) (*Pesanan, error) {
 			&pesanan.UpdatedAt,
 			&timelineStatus,
 			&timelineCreatedAt,
+			&pesanan.Antrean,
+			&pesanan.EstimasiWaktuTunggu,
 		)
 		if err != nil {
 			return nil, err

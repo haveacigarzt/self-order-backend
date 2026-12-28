@@ -179,7 +179,13 @@
       </div>
       <div class="">
         <small>Estimasi Waktu</small>
-        <h2 class="font-semibold -mt-1"><i class="fa-solid fa-plus-minus"></i> 15 menit lagi</h2>
+        <h2 class="font-semibold -mt-1">
+          {{ if eq .EstimasiWaktuTunggu 0 }}
+            Segera menuju meja anda
+          {{ else }}
+            <i class="fa-solid fa-plus-minus"></i> {{ .EstimasiWaktuTunggu }} menit lagi
+          {{ end }}
+        </h2>
       </div>
     </div>
     <div class="ps-3 flex me-2">
@@ -188,7 +194,7 @@
       </div>
       <div class="">
         <small>No. Antrian</small>
-        <h2 class="font-semibold -mt-1">17</h2>
+        <h2 class="font-semibold -mt-1">{{ .Antrean }}</h2>
       </div>
     </div>
   </div>
