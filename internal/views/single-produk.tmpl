@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{.CSRFToken}}">
+    <meta name="produk-list" content="{{ .ProdukList | toJSON}}">
 
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     
@@ -61,6 +62,40 @@
                   placeholder="Masukkan nama produk"
                 >
               </div>
+              <div class="rounded bg-red-50 border border-red-200 p-2 hidden" id="alert_nama_produk">
+                Nama produk ini telah terdaftar!
+              </div>
+              <!-- Deskripsi -->
+              <div>
+                <label for="deskripsi" class="block  font-medium mb-1.5">
+                  Deskripsi
+                </label>
+                <textarea
+                  id="deskripsi"
+                  name="deskripsi"
+                  rows="3"
+                  maxlength="255"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary resize-none"
+                  placeholder="Masukkan deskripsi produk"
+                >{{.Produk.Deskripsi}}</textarea>
+              </div>
+
+              <!-- Deskripsi -->
+              <div>
+                <label class="block font-medium mb-1.5">
+                  Produk Terkait
+                </label>
+                <div class="flex gap-5 flex-wrap mb-2">
+                  {{ range.ProdukList }}
+                  <div>
+                    <input type="checkbox" name="produk_terkait" id="{{.ID}}" {{ if .IsRelated }}checked{{end}}>
+                    <label for="{{.ID}}" class="">{{.Nama}}</label>
+                  </div>
+                  {{ end }}
+                </div>
+              </div>
 
               <!-- Grup Produk -->
               <div>
@@ -85,23 +120,6 @@
                 </select>
               </div>
 
-              <!-- Deskripsi -->
-              <div>
-                <label for="deskripsi" class="block  font-medium mb-1.5">
-                  Deskripsi
-                </label>
-                <textarea
-                  id="deskripsi"
-                  name="deskripsi"
-                  rows="3"
-                  maxlength="255"
-                  required
-                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
-                   outline-none focus:border-primary resize-none"
-                  placeholder="Masukkan deskripsi produk"
-                >{{.Produk.Deskripsi}}</textarea>
-              </div>
-
               <!-- Stok -->
               <div>
                 <label for="stok" class="block  font-medium mb-1.5">
@@ -121,6 +139,27 @@
                   placeholder="Masukkan stok produk"
                 >
               </div>
+
+              <!-- Stok -->
+              <div>
+                <label for="maksimal_order" class="block  font-medium mb-1.5">
+                  Maksimal Order dalam Satu Pesanan
+                </label>
+                <input
+                  type="number"
+                  id="maksimal_order"
+                  name="maksimal_order"
+                  value="{{.Produk.MaksimalOrderProduk}}"
+                  min="0"
+                  max="100"
+                  step="1"
+                  required
+                  class="w-full rounded-lg border border-gray-300 px-3 py-2.5
+                   outline-none focus:border-primary"
+                  placeholder="Masukkan maksimal order produk"
+                >
+              </div>
+
               <!-- Harga -->
               <div>
                 <label for="estimasi_waktu_pembuatan" class="block  font-medium mb-1.5">
@@ -347,11 +386,25 @@
         return initialSnapshot !== getFormSnapshot(form);
       }
 
-      form.addEventListener("input", () => {
-        console.log(submitButton)
-        submitButton.disabled = !hasFormChanged()
-      });
+      const normalize = (value) => value.trim().replace(/\s+/g, " ").toLowerCase();
 
+      const alertNamaProduk = document.getElementById("alert_nama_produk")
+
+      
+      const encoded = document.querySelector('meta[name="produk-list"]').content;
+      const produkList = JSON.parse(atob(encoded));
+      // console.log(produkList);
+
+      form.addEventListener("input", (e) => {
+        let isDuplicate = false
+        if(e.target.name == "nama"){
+          isDuplicate = produkList.some(
+            (product) => normalize(product.nama) === normalize(e.target.value)
+          );
+          alertNamaProduk.classList.toggle("hidden", !isDuplicate)
+        }
+        submitButton.disabled = !hasFormChanged() || isDuplicate
+      });
     </script>
   </body>
 

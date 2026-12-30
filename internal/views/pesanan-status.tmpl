@@ -180,10 +180,15 @@
       <div class="">
         <small>Estimasi Waktu</small>
         <h2 class="font-semibold -mt-1">
-          {{ if eq .EstimasiWaktuTunggu 0 }}
-            Segera menuju meja anda
+          {{ if not .EstimasiWaktuTunggu.Valid }}
+              <!-- Belum tersedia -->
+          {{ else if eq .EstimasiWaktuTunggu.Int64 0 }}
+              <!-- Tidak ada waktu tunggu -->
+              Segera menuju meja anda
           {{ else }}
-            <i class="fa-solid fa-plus-minus"></i> {{ .EstimasiWaktuTunggu }} menit lagi
+              <!-- Tampilkan estimasi waktu -->
+              <i class="fa-solid fa-plus-minus"></i>
+              {{ .EstimasiWaktuTunggu.Int64 }} menit
           {{ end }}
         </h2>
       </div>
@@ -194,7 +199,7 @@
       </div>
       <div class="">
         <small>No. Antrian</small>
-        <h2 class="font-semibold -mt-1">{{ .Antrean }}</h2>
+        <h2 class="font-semibold -mt-1">{{ .Antrean.Int64 }}</h2>
       </div>
     </div>
   </div>

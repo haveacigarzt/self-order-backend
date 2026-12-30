@@ -36,6 +36,9 @@ type Produk struct {
 	Gambar                 []ProdukGambar `json:"gambar"`
 	Ranking                int            `json:"ranking"`
 	RankingTerbaru         int            `json:"ranking_terbaru"`
+	MaksimalOrderProduk    int16          `json:"maksimal_order_produk"`
+	DeletedAt              sql.NullTime   `json:"-"`
+	ProdukTerkaitIDs       []int64        `json:"produk_terkait"`
 }
 
 type ProdukGambar struct {
@@ -76,6 +79,9 @@ func ValidateProduk(v *validator.Validator, produk *Produk) {
 	v.Check(produk.EstimasiWaktuPembuatan > 0, "estimasi_waktu_pembuatan", "must be a positive integer")
 	v.Check(produk.EstimasiWaktuPembuatan <= 100, "estimasi_waktu_pembuatan", "must not be more than 100")
 
+	v.Check(produk.MaksimalOrderProduk > 0, "maksimal_order_produk", "must be a positive integer")
+	v.Check(produk.MaksimalOrderProduk <= 100, "maksimal_order_produk", "must not be more than 100")
+
 	v.Check(produk.Stok > 0, "stok", "must be a positive integer")
 	v.Check(produk.Stok <= 30000, "stok", "must not be more than 30000")
 }
@@ -112,11 +118,13 @@ func (m ProdukModel) Get(slug string) (*Produk, error) {
 	}
 
 	query := `
-	SELECT p.id, p.created_at, p.nama, p.deskripsi, p.grup_id, gp.nama AS grup_nama, p.slug, p.stok, p.harga, p.diskon, p.harga_awal, p.estimasi_waktu_pembuatan, p.version
+	SELECT p.id, p.created_at, p.nama, p.deskripsi, p.grup_id, gp.nama AS grup_nama, p.slug, p.stok, p.harga, p.diskon, p.harga_awal, p.estimasi_waktu_pembuatan, p.maksimal_order_produk, p.deleted_at, p.version
 	FROM produk p JOIN grup_produk gp ON p.grup_id = gp.id
 	WHERE p.slug = $1`
 
 	var produk Produk
+
+	produk.ProdukTerkaitIDs = make([]int64, 0)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -134,6 +142,8 @@ func (m ProdukModel) Get(slug string) (*Produk, error) {
 		&produk.Diskon,
 		&produk.HargaAwal,
 		&produk.EstimasiWaktuPembuatan,
+		&produk.MaksimalOrderProduk,
+		&produk.DeletedAt,
 		&produk.Version,
 	)
 
@@ -145,6 +155,40 @@ func (m ProdukModel) Get(slug string) (*Produk, error) {
 			return nil, err
 		}
 	}
+
+	queryTerkait := `
+    SELECT
+        CASE
+            WHEN produk_id_a = $1 THEN produk_id_b
+            ELSE produk_id_a
+        END
+    FROM produk_terkait
+    WHERE produk_id_a = $1
+       OR produk_id_b = $1
+`
+
+	rows, err := m.DB.QueryContext(ctx, queryTerkait, produk.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var id int64
+
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+
+		produk.ProdukTerkaitIDs = append(
+			produk.ProdukTerkaitIDs,
+			id,
+		)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
 	// Otherwise, return a pointer to the Movie struct.
 	return &produk, nil
 }
@@ -228,8 +272,8 @@ func (m ProdukModel) GetBrief(slug string) (*Produk, error) {
 func (m ProdukModel) Update(produk *Produk) error {
 	query := `
 	UPDATE produk
-	SET nama = $1, deskripsi = $2, grup_id = $3, slug = $4, stok = $5, harga = $6, harga_awal = $7, diskon = $8, estimasi_waktu_pembuatan = $9, version = version + 1, updated_at = now()
-	WHERE id = $10 AND version = $11
+	SET nama = $1, deskripsi = $2, grup_id = $3, slug = $4, stok = $5, harga = $6, harga_awal = $7, diskon = $8, estimasi_waktu_pembuatan = $9, maksimal_order_produk = $10, version = version + 1, updated_at = now()
+	WHERE id = $11 AND version = $12
 	RETURNING version`
 
 	args := []any{
@@ -242,6 +286,7 @@ func (m ProdukModel) Update(produk *Produk) error {
 		produk.HargaAwal,
 		produk.Diskon,
 		produk.EstimasiWaktuPembuatan,
+		produk.MaksimalOrderProduk,
 		produk.ID,
 		produk.Version,
 	}
@@ -507,6 +552,43 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters, isGroup bool) (
 	metadata := calculateMetadata(totalRecords, filters.Page, filters.PageSize)
 
 	return produkList, metadata, nil
+}
+
+func (m ProdukModel) GetAllIDAndName(exceptID int64) ([]*Produk, error) {
+
+	query := "SELECT id, nama FROM produk WHERE id <> $1"
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	rows, err := m.DB.QueryContext(ctx, query, exceptID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	produkList := []*Produk{}
+
+	for rows.Next() {
+		var produk Produk
+
+		err := rows.Scan(
+			&produk.ID,
+			&produk.Nama,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		produkList = append(produkList, &produk)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return produkList, nil
 }
 
 func (m ProdukModel) GetAll(nama string, filter Filters) ([]*Produk, Metadata, error) {

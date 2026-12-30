@@ -115,13 +115,46 @@ func (app *application) showProdukHandler(w http.ResponseWriter, r *http.Request
 		produk.Gambar[g.Urutan-1].FilePath = g.FilePath
 	}
 
+	produkList, err := app.models.Produk.GetAllIDAndName(produk.ID)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	type listNamaToCheck struct {
+		ID        int64  `json:"id"`
+		Nama      string `json:"nama"`
+		IsRelated bool   `json:"is_related"`
+	}
+
+	// Buat map dari ID produk terkait
+	relatedMap := make(map[int64]struct{}, len(produk.ProdukTerkaitIDs))
+
+	for _, id := range produk.ProdukTerkaitIDs {
+		relatedMap[id] = struct{}{}
+	}
+
+	// Buat hasil response
+	listToCheck := make([]listNamaToCheck, 0, len(produkList))
+
+	for _, item := range produkList {
+		_, isRelated := relatedMap[item.ID]
+
+		listToCheck = append(listToCheck, listNamaToCheck{
+			ID:        item.ID,
+			Nama:      item.Nama,
+			IsRelated: isRelated,
+		})
+	}
+
 	viewData := map[string]any{
+		"ProdukList": listToCheck,
 		"Produk":     produk,
 		"CSRFToken":  nosurf.Token(r),
 		"GrupProduk": grupProduk,
 	}
 
-	result, err := json.MarshalIndent(produk, "", "  ")
+	result, err := json.MarshalIndent(listToCheck, "", "  ")
 	if err != nil {
 		log.Println(err)
 		return
@@ -247,6 +280,7 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 		Stok                   uint16 `form:"stok"`
 		Diskon                 uint32 `form:"diskon"`
 		EstimasiWaktuPembuatan uint32 `form:"estimasi_waktu_pembuatan"`
+		MaksimalOrderProduk    int16  `form:"maksimal_order"`
 	}
 
 	input.Nama = r.FormValue("nama")
@@ -296,6 +330,15 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 		input.Stok = uint16(stok)
 	}
 
+	if value := r.FormValue("maksimal_order"); value != "" {
+		maksimalOrder, err := strconv.ParseInt(value, 10, 16)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+		input.MaksimalOrderProduk = int16(maksimalOrder)
+	}
+
 	produk.Nama = input.Nama
 	produk.Slug = app.generateSlug(input.Nama)
 	produk.Deskripsi = input.Deskripsi
@@ -305,6 +348,7 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 	produk.Harga = uint32((harga + 50) / 100)
 	produk.EstimasiWaktuPembuatan = input.EstimasiWaktuPembuatan
 	produk.Stok = input.Stok
+	produk.MaksimalOrderProduk = input.MaksimalOrderProduk
 	produk.Diskon = input.Diskon
 
 	v := validator.New()
@@ -1084,13 +1128,13 @@ func (app *application) showCartHandler(w http.ResponseWriter, r *http.Request) 
 		"CSRFToken":     nosurf.Token(r),
 	}
 
-	// result, err := json.MarshalIndent(pesananProduk, "", "  ")
-	// if err != nil {
-	// 	log.Println(err)
-	// 	return
-	// }
+	result, err := json.MarshalIndent(pesananProduk, "", "  ")
+	if err != nil {
+		log.Println(err)
+		return
+	}
 
-	// fmt.Println(string(result))
+	fmt.Println(string(result))
 
 	templateName := "cart"
 

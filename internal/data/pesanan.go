@@ -39,8 +39,8 @@ type Pesanan struct {
 	StatusTimeline       []StatusTimeline `json:"status_timeline"`
 	PesananProduk        []PesananProduk  `json:"pesanan_produk"`
 	QtyItems             uint16           `json:"qty_items"`
-	Antrean              int              `json:"antrean"`
-	EstimasiWaktuTunggu  int              `json:"estimasi_waktu_tunggu"`
+	Antrean              sql.NullInt64    `json:"antrean"`
+	EstimasiWaktuTunggu  sql.NullInt64    `json:"estimasi_waktu_tunggu"`
 }
 
 type StatusTimeline struct {
@@ -437,63 +437,59 @@ func (m PesananModel) GetPesananProdukByPesananID(pesananID int64) (*[]PesananPr
 
 	query := `
     SELECT
-        pp.id,
-        pp.pesanan_id,
-        pp.produk_id,
-        pp.qty,
-        pp.catatan,
-        pp.harga_saat_pesan,
-        pp.subtotal,
-        p.nama,
-        p.slug,
-        p.deskripsi,
-        p.stok,
-        p.harga,
-        p.version,
-        p.grup_id,
-        COALESCE(
-				(
-						SELECT jsonb_agg(
-								jsonb_build_object(
-										'id', pr.id,
-										'nama', pr.nama,
-										'slug', pr.slug,
-										'deskripsi', pr.deskripsi,
-										'stok', pr.stok,
-										'harga', pr.harga,
-										'version', pr.version,
-										'grup_id', pr.grup_id
-								)
-								ORDER BY pr.id
-						)
-						FROM produk_terkait pt
-						JOIN produk pr ON pr.id = pt.produk_id_b
-						WHERE pt.produk_id_a = pp.produk_id
-
-						-- Tidak menampilkan produk yang sudah ada di keranjang
-						AND NOT EXISTS (
-								SELECT 1
-								FROM pesanan_produk pp2
-								WHERE pp2.pesanan_id = pp.pesanan_id
-									AND pp2.produk_id = pr.id
-						)
-
-						-- Tidak menampilkan rekomendasi yang sudah muncul sebelumnya
-						AND NOT EXISTS (
-								SELECT 1
-								FROM pesanan_produk pp3
-								JOIN produk_terkait pt3
-										ON pt3.produk_id_a = pp3.produk_id
-								WHERE pp3.pesanan_id = pp.pesanan_id
-									AND pt3.produk_id_b = pr.id
-									AND pp3.id < pp.id
-						)
-				),
-				'[]'::jsonb
-		) AS produk_terkait
-    FROM pesanan_produk pp
-    JOIN produk p ON p.id = pp.produk_id
-    WHERE pp.pesanan_id = $1
+    pp.id,
+    pp.pesanan_id,
+    pp.produk_id,
+    pp.qty,
+    pp.catatan,
+    pp.harga_saat_pesan,
+    pp.subtotal,
+    p.nama,
+    p.slug,
+    p.deskripsi,
+    p.stok,
+    p.harga,
+    p.version,
+    p.grup_id,
+    COALESCE(
+        (
+            SELECT jsonb_agg(
+                jsonb_build_object(
+                    'id', pr.id,
+                    'nama', pr.nama,
+                    'slug', pr.slug,
+                    'deskripsi', pr.deskripsi,
+                    'stok', pr.stok,
+                    'harga', pr.harga,
+                    'version', pr.version,
+                    'grup_id', pr.grup_id
+                )
+                ORDER BY pr.id
+            )
+            FROM produk_terkait pt
+            JOIN produk pr ON pr.id = pt.produk_id_b
+            WHERE pt.produk_id_a = pp.produk_id
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM pesanan_produk pp2
+                  WHERE pp2.pesanan_id = pp.pesanan_id
+                    AND pp2.produk_id = pr.id
+              )
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM pesanan_produk pp3
+                  JOIN produk_terkait pt3
+                    ON pt3.produk_id_a = pp3.produk_id
+                  WHERE pp3.pesanan_id = pp.pesanan_id
+                    AND pt3.produk_id_b = pr.id
+                    AND pp3.id < pp.id
+              )
+        ),
+        '[]'::jsonb
+    ) AS produk_terkait
+FROM pesanan_produk pp
+JOIN produk p ON p.id = pp.produk_id
+WHERE pp.pesanan_id = $1
 	`
 
 	rows, err := m.DB.QueryContext(ctx, query, pesananID)

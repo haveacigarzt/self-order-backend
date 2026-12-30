@@ -390,7 +390,7 @@ func (app *application) showPembayaranHandler(w http.ResponseWriter, r *http.Req
 	input.Nama = app.readString(qs, "nama", "")
 
 	input.Filters.Page = app.readInt(qs, "page", 1, v)
-	input.Filters.PageSize = app.readInt(qs, "page_size", 20, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
 
 	input.Filters.Sort = app.readString(qs, "sort", "id")
 	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
@@ -569,7 +569,7 @@ func (app *application) showPembayaranFetchHandler(w http.ResponseWriter, r *htt
 	input.Nama = app.readString(qs, "nama", "")
 
 	input.Filters.Page = app.readInt(qs, "page", 1, v)
-	input.Filters.PageSize = app.readInt(qs, "page_size", 20, v)
+	input.Filters.PageSize = app.readInt(qs, "page_size", 100, v)
 
 	input.Filters.Sort = app.readString(qs, "sort", "id")
 	input.Filters.SortSafelist = []string{"id", "nama", "-id", "-nama"}
@@ -938,7 +938,7 @@ func (app *application) createPembayaranHandler(w http.ResponseWriter, r *http.R
 }
 
 func (app *application) midtransNotificationHandler(w http.ResponseWriter, r *http.Request) {
-	// fmt.Println("midtrans weeeebhook")
+	fmt.Println("midtrans weeeebhook")
 	// 1. Initialize empty map
 	var notificationPayload map[string]interface{}
 
