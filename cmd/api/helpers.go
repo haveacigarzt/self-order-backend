@@ -341,11 +341,30 @@ func newTemplateCache() (map[string]*template.Template, error) {
 		"add": func(a, b int) int {
 			return a + b
 		},
+		"dict": func(values ...any) (map[string]any, error) {
+			if len(values)%2 != 0 {
+				return nil, fmt.Errorf("dict requires an even number of arguments")
+			}
+
+			result := make(map[string]any)
+
+			for i := 0; i < len(values); i += 2 {
+				key, ok := values[i].(string)
+				if !ok {
+					return nil, fmt.Errorf("dict keys must be strings")
+				}
+
+				result[key] = values[i+1]
+			}
+
+			return result, nil
+		},
 	}
 
 	ts, err := template.New("").Funcs(funcMap).ParseFiles(
 		"./internal/views/produk.tmpl",
 		"./internal/views/produk-list.tmpl",
+		"./internal/views/produk-card.tmpl",
 		"./internal/views/back-to-top.tmpl",
 		"./internal/views/footer.tmpl",
 		"./internal/views/footer-2.tmpl",
@@ -376,6 +395,7 @@ func newTemplateCache() (map[string]*template.Template, error) {
 
 	cache["produk"] = ts
 	cache["produk-list"] = ts
+	cache["produk-card"] = ts
 	cache["back-to-top"] = ts
 	cache["footer"] = ts
 	cache["footer-2"] = ts

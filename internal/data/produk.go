@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/lib/pq"
 	"selforder.pramana.net/internal/validator"
 )
 
@@ -74,16 +75,27 @@ func ValidateProduk(v *validator.Validator, produk *Produk) {
 	v.Check(produk.Harga <= 2000000, "harga", "must not be more than 2000000")
 	v.Check(produk.HargaAwal > 0, "harga_awal", "must be a positive integer")
 	v.Check(produk.HargaAwal <= 2000000, "harga_awal", "must not be more than 2000000")
-	v.Check(produk.Diskon > 0, "diskon", "must be a positive integer")
+
 	v.Check(produk.Diskon <= 95, "diskon", "must not be more than 95")
 	v.Check(produk.EstimasiWaktuPembuatan > 0, "estimasi_waktu_pembuatan", "must be a positive integer")
 	v.Check(produk.EstimasiWaktuPembuatan <= 100, "estimasi_waktu_pembuatan", "must not be more than 100")
 
-	v.Check(produk.MaksimalOrderProduk > 0, "maksimal_order_produk", "must be a positive integer")
+	v.Check(produk.MaksimalOrderProduk >= 0, "maksimal_order_produk", "must be a positive integer")
 	v.Check(produk.MaksimalOrderProduk <= 100, "maksimal_order_produk", "must not be more than 100")
 
-	v.Check(produk.Stok > 0, "stok", "must be a positive integer")
 	v.Check(produk.Stok <= 30000, "stok", "must not be more than 30000")
+
+	v.Check(len(produk.ProdukTerkaitIDs) <= 100, "produk_terkait", "must not contain more than 100 products")
+
+	seen := make(map[int64]bool)
+
+	for _, id := range produk.ProdukTerkaitIDs {
+		v.Check(id > 0, "produk_terkait", "must contain positive product IDs")
+		v.Check(id != produk.ID, "produk_terkait", "cannot be related to itself")
+		v.Check(!seen[id], "produk_terkait", "must not contain duplicate product IDs")
+
+		seen[id] = true
+	}
 }
 
 func ValidateProdukStokUpdate(v *validator.Validator, stok uint16) {
@@ -199,7 +211,7 @@ func (m ProdukModel) GetById(id int64) (*Produk, error) {
 	}
 
 	query := `
-	SELECT p.id, p.created_at, p.nama, p.deskripsi, p.grup_id, gp.nama AS grup_nama, p.slug, p.stok, p.harga, p.version
+	SELECT p.id, p.created_at, p.nama, p.deskripsi, p.grup_id, gp.nama AS grup_nama, p.slug, p.stok, p.harga, p.maksimal_order_produk, p.version
 	FROM produk p JOIN grup_produk gp ON p.grup_id = gp.id
 	WHERE p.id = $1`
 
@@ -218,6 +230,7 @@ func (m ProdukModel) GetById(id int64) (*Produk, error) {
 		&produk.Slug,
 		&produk.Stok,
 		&produk.Harga,
+		&produk.MaksimalOrderProduk,
 		&produk.Version,
 	)
 
@@ -269,7 +282,39 @@ func (m ProdukModel) GetBrief(slug string) (*Produk, error) {
 	return &produk, nil
 }
 
+func (m ProdukModel) ExistsByNama(nama string, excludeID int64) (bool, error) {
+	query := `
+        SELECT EXISTS (
+            SELECT 1
+            FROM produk
+            WHERE LOWER(TRIM(nama)) = LOWER(TRIM($1))
+            AND id <> $2
+        )
+    `
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	var exists bool
+
+	err := m.DB.QueryRowContext(ctx, query, nama, excludeID).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+
+	return exists, nil
+}
+
 func (m ProdukModel) Update(produk *Produk) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	tx, err := m.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
 	query := `
 	UPDATE produk
 	SET nama = $1, deskripsi = $2, grup_id = $3, slug = $4, stok = $5, harga = $6, harga_awal = $7, diskon = $8, estimasi_waktu_pembuatan = $9, maksimal_order_produk = $10, version = version + 1, updated_at = now()
@@ -291,18 +336,45 @@ func (m ProdukModel) Update(produk *Produk) error {
 		produk.Version,
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
-	err := m.DB.QueryRowContext(ctx, query, args...).Scan(&produk.Version)
+	err = tx.QueryRowContext(ctx, query, args...).Scan(&produk.Version)
 	if err != nil {
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
+		if errors.Is(err, sql.ErrNoRows) {
 			return ErrEditConflict
-		default:
-			return err
 		}
+		return err
 	}
+
+	// Hapus relasi yang tidak lagi dipilih
+	query = `
+    DELETE FROM produk_terkait
+    WHERE produk_id_a = $1
+    AND NOT (produk_id_b = ANY($2::bigint[]))
+`
+
+	_, err = tx.ExecContext(ctx, query, produk.ID, pq.Array(produk.ProdukTerkaitIDs))
+	if err != nil {
+		return err
+	}
+
+	// Tambahkan relasi baru
+	query = `
+    INSERT INTO produk_terkait (produk_id_a, produk_id_b)
+    SELECT $1, id
+    FROM unnest($2::bigint[]) AS id
+    ON CONFLICT (produk_id_a, produk_id_b) DO NOTHING
+`
+
+	_, err = tx.ExecContext(ctx, query, produk.ID, pq.Array(produk.ProdukTerkaitIDs))
+	if err != nil {
+		return err
+	}
+
+	// 4. Commit seluruh perubahan
+	err = tx.Commit()
+	if err != nil {
+		return err
+	}
+
 	return nil
 
 }
@@ -473,6 +545,7 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters, isGroup bool) (
             p.harga,
             p.harga_awal,
             p.diskon,
+            p.maksimal_order_produk,
             p.terjual,
             p.version
         FROM produk p
@@ -535,6 +608,7 @@ func (m ProdukModel) GetAllByGroup(nama string, filters Filters, isGroup bool) (
 			&produk.Harga,
 			&produk.HargaAwal,
 			&produk.Diskon,
+			&produk.MaksimalOrderProduk,
 			&produk.Terjual,
 			&produk.Version,
 		)

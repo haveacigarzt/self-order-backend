@@ -1,0 +1,39 @@
+{{ define "produk-card" }}
+<div class="flex flex-col gap-2 rounded-lg shadow-md p-3 bg-white produk-card relative cursor-pointer {{ if eq .Reserved true }} disabled-card {{end}} {{ if eq .Produk.Stok 0 }} sold-out-card {{ end }}" data-produk="{{ .Produk | toJSON}}" >
+    {{ if eq .Produk.Stok 0 }}
+      <span class="badge-error shadow rounded">
+          HABIS
+      </span>
+    {{ end }}
+    <span id="badge-{{ .Produk.ID }}" class="badge badge-0 shadow bg-primary {{if eq .Produk.Qty 0}}hidden{{end}}">{{ .Produk.Qty }}</span>
+    {{ if lt .Produk.Ranking 6 }}
+        <span class="badge badge-promo shadow">#{{ .Produk.Ranking }} Terlaris</span>
+    {{ end }}
+    {{ if (index .Produk.Gambar 0).FilePath }}
+        <img
+            src="/static/uploads/{{ (index .Produk.Gambar 0).FilePath }}"
+            alt=""
+            class="aspect-square object-cover rounded-lg"
+        >
+        {{ else }}
+        <img
+            src="https://placehold.co/50"
+            alt="Placeholder"
+            class="aspect-square object-cover rounded-lg"
+        >
+    {{ end }}
+    <div class="relative">
+        {{ if lt .Produk.RankingTerbaru 6 }}
+            <span class="badge badge-terbaru shadow">BARU</span>
+        {{ end }}
+        <p class="truncate font-semibold uppercase">{{ .Produk.Nama }}</p>
+        {{ if ne .Produk.Terjual 0 }}
+            <p class="text-xs font-semibold text-neutral-400">{{ .Produk.TerjualFormatted }} terjual</p>
+        {{ end }}
+        <p class="font-bold text-lg"><span class="text-xs">Rp</span>{{ .Produk.HargaFormatted }}</p>
+        {{ if ne .Produk.Diskon 0 }}
+            <p class="text-xs text-red-600 font-bold"><span class="line-through text-neutral-400 font-semibold me-1">{{ .Produk.HargaAwalFormatted }}</span>-{{ .Produk.Diskon }}%</p>
+        {{ end }}
+    </div>
+</div>
+{{ end }}

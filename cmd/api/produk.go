@@ -273,14 +273,15 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 	}
 
 	var input struct {
-		Nama                   string `form:"nama"`
-		Deskripsi              string `form:"deskripsi"`
-		GrupID                 int64  `form:"grup_id"`
-		HargaAwal              uint32 `form:"harga_awal"`
-		Stok                   uint16 `form:"stok"`
-		Diskon                 uint32 `form:"diskon"`
-		EstimasiWaktuPembuatan uint32 `form:"estimasi_waktu_pembuatan"`
-		MaksimalOrderProduk    int16  `form:"maksimal_order"`
+		Nama                   string  `form:"nama"`
+		Deskripsi              string  `form:"deskripsi"`
+		GrupID                 int64   `form:"grup_id"`
+		HargaAwal              uint32  `form:"harga_awal"`
+		Stok                   uint16  `form:"stok"`
+		Diskon                 uint32  `form:"diskon"`
+		EstimasiWaktuPembuatan uint32  `form:"estimasi_waktu_pembuatan"`
+		MaksimalOrderProduk    int16   `form:"maksimal_order"`
+		ProdukTerkait          []int64 `form:"produk_terkait"`
 	}
 
 	input.Nama = r.FormValue("nama")
@@ -339,6 +340,17 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 		input.MaksimalOrderProduk = int16(maksimalOrder)
 	}
 
+	// Produk terkait
+	for _, value := range r.PostForm["produk_terkait"] {
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			app.badRequestResponse(w, r, err)
+			return
+		}
+
+		input.ProdukTerkait = append(input.ProdukTerkait, id)
+	}
+
 	produk.Nama = input.Nama
 	produk.Slug = app.generateSlug(input.Nama)
 	produk.Deskripsi = input.Deskripsi
@@ -350,10 +362,21 @@ func (app *application) updateProdukHandler(w http.ResponseWriter, r *http.Reque
 	produk.Stok = input.Stok
 	produk.MaksimalOrderProduk = input.MaksimalOrderProduk
 	produk.Diskon = input.Diskon
+	produk.ProdukTerkaitIDs = input.ProdukTerkait
 
 	v := validator.New()
 
-	if data.ValidateProduk(v, produk); !v.Valid() {
+	exists, err := app.models.Produk.ExistsByNama(input.Nama, produk.ID)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	v.Check(!exists, "nama", "nama produk sudah digunakan")
+
+	data.ValidateProduk(v, produk)
+
+	if !v.Valid() {
 		app.failedValidationResponse(w, r, v.Errors)
 		return
 	}

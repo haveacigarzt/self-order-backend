@@ -160,6 +160,11 @@ func (app *application) addPesananHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if *input.Quantity > int(produk.MaksimalOrderProduk) {
+		app.badRequestResponse(w, r, errors.New("melampaui batas maksimal order"))
+		return
+	}
+
 	if *input.Quantity > int(produk.Stok) {
 		app.badRequestResponse(w, r, errors.New("stok produk tidak mencukupi"))
 		return

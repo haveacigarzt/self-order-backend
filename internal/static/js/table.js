@@ -165,7 +165,10 @@ form.addEventListener("submit", async (e) => {
 
 // Increment
 document.getElementById("button_increment").addEventListener("click", () => {
-  if (quantity + 1 > selectedProduk.stok) {
+  if (
+    quantity + 1 > selectedProduk.maksimal_order_produk ||
+    quantity + 1 > selectedProduk.stok
+  ) {
     return;
   }
   quantity++;

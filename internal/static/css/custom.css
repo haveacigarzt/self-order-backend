@@ -119,6 +119,18 @@ button:focus-visible {
   padding: 0.3rem 0.5rem 0 !important;
 }
 
+.badge-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+
+  font-size: 20px;
+  padding: 0.5rem 1rem !important;
+  background-color: black;
+  color: white;
+}
+
 .badge-terbaru {
   top: -1.2rem;
   left: -0.75rem;
@@ -353,4 +365,11 @@ button:focus-visible {
 .disabled-card {
   opacity: 0.7;
   cursor: default;
+}
+
+.sold-out-card {
+  opacity: 0.6;
+  filter: grayscale(0.8);
+  cursor: not-allowed;
+  pointer-events: none;
 }

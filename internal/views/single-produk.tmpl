@@ -87,12 +87,25 @@
                 <label class="block font-medium mb-1.5">
                   Produk Terkait
                 </label>
+
                 <div class="flex gap-5 flex-wrap mb-2">
-                  {{ range.ProdukList }}
-                  <div>
-                    <input type="checkbox" name="produk_terkait" id="{{.ID}}" {{ if .IsRelated }}checked{{end}}>
-                    <label for="{{.ID}}" class="">{{.Nama}}</label>
-                  </div>
+                  {{ range .ProdukList }}
+                    <div class="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        name="produk_terkait"
+                        id="produk-terkait-{{ .ID }}"
+                        value="{{ .ID }}"
+                        {{ if .IsRelated }}checked{{ end }}
+                        class="size-4 accent-red-500 cursor-pointer"
+                      >
+                      <label
+                        for="produk-terkait-{{ .ID }}"
+                        class="cursor-pointer select-none"
+                      >
+                        {{ .Nama }}
+                      </label>
+                    </div>
                   {{ end }}
                 </div>
               </div>
